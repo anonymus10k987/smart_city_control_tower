@@ -1,0 +1,766 @@
+{
+ "stamp": "Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)",
+ "provider": "offline",
+ "runs": [
+  {
+   "request": "Deliver stop 3 first, then the other stops.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "plan_route",
+     "args": {
+      "stops": [
+       3,
+       1,
+       2
+      ],
+      "fixed_order": true,
+      "risk_aware": false
+     },
+     "errors": [],
+     "result": {
+      "order": [
+       3,
+       1,
+       2
+      ],
+      "cost": 137.25,
+      "risk_aware": false,
+      "n_cells": 34
+     },
+     "full_result": {
+      "order": [
+       3,
+       1,
+       2
+      ],
+      "cost": 137.25,
+      "cells": [
+       [
+        12,
+        10
+       ],
+       [
+        11,
+        10
+       ],
+       [
+        11,
+        9
+       ],
+       [
+        11,
+        8
+       ],
+       [
+        10,
+        8
+       ],
+       [
+        9,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        7,
+        8
+       ],
+       [
+        7,
+        7
+       ],
+       [
+        7,
+        6
+       ],
+       [
+        7,
+        5
+       ],
+       [
+        6,
+        5
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        5,
+        4
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        6,
+        3
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        7,
+        2
+       ],
+       [
+        8,
+        2
+       ],
+       [
+        9,
+        2
+       ],
+       [
+        10,
+        2
+       ],
+       [
+        11,
+        2
+       ],
+       [
+        12,
+        2
+       ],
+       [
+        12,
+        3
+       ],
+       [
+        11,
+        3
+       ],
+       [
+        11,
+        4
+       ],
+       [
+        11,
+        5
+       ],
+       [
+        11,
+        6
+       ],
+       [
+        11,
+        7
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        12,
+        9
+       ],
+       [
+        12,
+        10
+       ],
+       [
+        13,
+        10
+       ]
+      ],
+      "risk_aware": false,
+      "n_cells": 34
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.003196551000200998
+  },
+  {
+   "request": "Is the east corridor risky now?",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "query_risk",
+     "args": {
+      "zone": "east"
+     },
+     "errors": [],
+     "result": {
+      "zone": "east",
+      "slot": 0,
+      "p_delay": 0.205,
+      "cost_factor": 1.223,
+      "evidence": {
+       "Weather": "rain",
+       "RushHour": "no",
+       "Roadworks": "no",
+       "PublicEvent": "no"
+      }
+     },
+     "full_result": {
+      "zone": "east",
+      "slot": 0,
+      "p_delay": 0.205,
+      "cost_factor": 1.223,
+      "evidence": {
+       "Weather": "rain",
+       "RushHour": "no",
+       "Roadworks": "no",
+       "PublicEvent": "no"
+      }
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.0001173989999188052
+  },
+  {
+   "request": "Plan the safest route to stops 1 and 2, avoiding risky zones.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "plan_route",
+     "args": {
+      "stops": [
+       1,
+       2
+      ],
+      "fixed_order": false,
+      "risk_aware": true
+     },
+     "errors": [],
+     "result": {
+      "order": [
+       2,
+       1
+      ],
+      "cost": 48.63,
+      "risk_aware": true,
+      "zone_risk": {
+       "north": 0.532,
+       "south": 0.205,
+       "east": 0.205,
+       "west": 0.205,
+       "centre": 0.205
+      },
+      "n_cells": 11
+     },
+     "full_result": {
+      "order": [
+       2,
+       1
+      ],
+      "cost": 48.63,
+      "cells": [
+       [
+        12,
+        10
+       ],
+       [
+        11,
+        10
+       ],
+       [
+        12,
+        10
+       ],
+       [
+        13,
+        10
+       ],
+       [
+        13,
+        9
+       ],
+       [
+        13,
+        8
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        12,
+        5
+       ],
+       [
+        11,
+        5
+       ]
+      ],
+      "risk_aware": true,
+      "zone_risk": {
+       "north": 0.532,
+       "south": 0.205,
+       "east": 0.205,
+       "west": 0.205,
+       "centre": 0.205
+      },
+      "n_cells": 11
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.003002307000087967
+  },
+  {
+   "request": "Vehicle 3 just broke down in slot 7, fix the schedule.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "reschedule",
+     "args": {
+      "event": "vehicle_breakdown",
+      "slot": 7,
+      "target": 3
+     },
+     "errors": [],
+     "result": {
+      "event": "vehicle_breakdown",
+      "slot": 7,
+      "parcels": 14,
+      "solved": true,
+      "assignments_tried": 14,
+      "vehicle_slots_used": 5,
+      "priority_stop_slot": null
+     },
+     "full_result": {
+      "event": "vehicle_breakdown",
+      "slot": 7,
+      "parcels": 14,
+      "solved": true,
+      "assignments_tried": 14,
+      "vehicle_slots_used": 5,
+      "priority_stop_slot": null
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.0019345069999872067
+  },
+  {
+   "request": "What is the chance of a delay in the north zone in slot 8 if it rains?",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "query_risk",
+     "args": {
+      "zone": "north",
+      "slot": 8,
+      "weather": "rain"
+     },
+     "errors": [],
+     "result": {
+      "zone": "north",
+      "slot": 8,
+      "p_delay": 0.474,
+      "cost_factor": 1.517,
+      "evidence": {
+       "Weather": "rain",
+       "RushHour": "yes",
+       "Roadworks": "no",
+       "PublicEvent": "no"
+      }
+     },
+     "full_result": {
+      "zone": "north",
+      "slot": 8,
+      "p_delay": 0.474,
+      "cost_factor": 1.517,
+      "evidence": {
+       "Weather": "rain",
+       "RushHour": "yes",
+       "Roadworks": "no",
+       "PublicEvent": "no"
+      }
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 5.029799990552419e-05
+  },
+  {
+   "request": "Simulate a day with configuration C1.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "simulate",
+     "args": {
+      "config": "C1",
+      "days": 1,
+      "disruptions": true
+     },
+     "errors": [],
+     "result": {
+      "config": "C1",
+      "days": 1,
+      "on_time_rate": 0.667,
+      "route_cost": 2971.5,
+      "interceptions": 4.0
+     },
+     "full_result": {
+      "config": "C1",
+      "days": 1,
+      "on_time_rate": 0.667,
+      "route_cost": 2971.5,
+      "interceptions": 4.0
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.08233567599995695
+  },
+  {
+   "request": "The depot is closed for 2 slots starting at slot 2. Reschedule.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "reschedule",
+     "args": {
+      "event": "depot_outage",
+      "slot": 2
+     },
+     "errors": [],
+     "result": {
+      "event": "depot_outage",
+      "slot": 2,
+      "parcels": 29,
+      "solved": false,
+      "assignments_tried": 0,
+      "vehicle_slots_used": 0,
+      "priority_stop_slot": null
+     },
+     "full_result": {
+      "event": "depot_outage",
+      "slot": 2,
+      "parcels": 29,
+      "solved": false,
+      "assignments_tried": 0,
+      "vehicle_slots_used": 0,
+      "priority_stop_slot": null
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.0038683180000589346
+  },
+  {
+   "request": "How would the full system C2 do today without disruptions?",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "simulate",
+     "args": {
+      "config": "C2",
+      "days": 1,
+      "disruptions": true
+     },
+     "errors": [],
+     "result": {
+      "config": "C2",
+      "days": 1,
+      "on_time_rate": 0.697,
+      "route_cost": 3188.7,
+      "interceptions": 5.0
+     },
+     "full_result": {
+      "config": "C2",
+      "days": 1,
+      "on_time_rate": 0.697,
+      "route_cost": 3188.7,
+      "interceptions": 5.0
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.6431968110000525
+  },
+  {
+   "request": "Send a van to stop 7.",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "plan_route",
+     "args": {
+      "stops": [
+       1,
+       2,
+       3
+      ],
+      "fixed_order": false,
+      "risk_aware": false
+     },
+     "errors": [],
+     "result": {
+      "order": [
+       2,
+       1,
+       3
+      ],
+      "cost": 99.0,
+      "risk_aware": false,
+      "n_cells": 22
+     },
+     "full_result": {
+      "order": [
+       2,
+       1,
+       3
+      ],
+      "cost": 99.0,
+      "cells": [
+       [
+        12,
+        10
+       ],
+       [
+        11,
+        10
+       ],
+       [
+        12,
+        10
+       ],
+       [
+        13,
+        10
+       ],
+       [
+        13,
+        9
+       ],
+       [
+        13,
+        8
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        11,
+        7
+       ],
+       [
+        11,
+        6
+       ],
+       [
+        11,
+        5
+       ],
+       [
+        11,
+        4
+       ],
+       [
+        11,
+        3
+       ],
+       [
+        11,
+        2
+       ],
+       [
+        10,
+        2
+       ],
+       [
+        9,
+        2
+       ],
+       [
+        8,
+        2
+       ],
+       [
+        7,
+        2
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        6,
+        3
+       ]
+      ],
+      "risk_aware": false,
+      "n_cells": 22
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.016383488999963447
+  },
+  {
+   "request": "Is the harbour district congested?",
+   "provider": "offline",
+   "calls": [
+    {
+     "tool": "plan_route",
+     "args": {
+      "stops": [
+       1,
+       2,
+       3
+      ],
+      "fixed_order": false,
+      "risk_aware": false
+     },
+     "errors": [],
+     "result": {
+      "order": [
+       2,
+       1,
+       3
+      ],
+      "cost": 99.0,
+      "risk_aware": false,
+      "n_cells": 22
+     },
+     "full_result": {
+      "order": [
+       2,
+       1,
+       3
+      ],
+      "cost": 99.0,
+      "cells": [
+       [
+        12,
+        10
+       ],
+       [
+        11,
+        10
+       ],
+       [
+        12,
+        10
+       ],
+       [
+        13,
+        10
+       ],
+       [
+        13,
+        9
+       ],
+       [
+        13,
+        8
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        12,
+        6
+       ],
+       [
+        12,
+        7
+       ],
+       [
+        11,
+        7
+       ],
+       [
+        11,
+        6
+       ],
+       [
+        11,
+        5
+       ],
+       [
+        11,
+        4
+       ],
+       [
+        11,
+        3
+       ],
+       [
+        11,
+        2
+       ],
+       [
+        10,
+        2
+       ],
+       [
+        9,
+        2
+       ],
+       [
+        8,
+        2
+       ],
+       [
+        7,
+        2
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        6,
+        3
+       ]
+      ],
+      "risk_aware": false,
+      "n_cells": 22
+     }
+    }
+   ],
+   "answer": "Done (offline parser).",
+   "error": null,
+   "runtime": 0.018121804999964297
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+grid_*.npy
+.streamlit/secrets.toml
+report/*.aux
+report/*.log
+report/*.out

@@ -1,0 +1,17 @@
+Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
+[slot 0] schedule (day start) by backtracking (widen 0): 33 parcels
+[slot 2] DISRUPTION: depot outage for 2 slots
+[slot 2] schedule (depot_outage) by backtracking (widen 2): 26 parcels
+[slot 3] DISRUPTION: rival swarm: rival makes 2 moves per vehicle move for 2 slots
+[slot 3] schedule (rival_swarm) by backtracking (widen 1): 26 parcels
+[slot 7] DISRUPTION: vehicle 3 broke down
+[slot 7] schedule (vehicle_breakdown) by backtracking (widen 0): 14 parcels
+vehicle 2 charges in bay 0 at t=7.00
+vehicle 0 charges in bay 0 at t=9.00
+[slot 10] rival intercepted a vehicle near (2, 6) (loss)
+[slot 10] rival intercepted a vehicle near (10, 10) (loss)
+[slot 10] rival intercepted a vehicle near (8, 13) (loss)
+[slot 10] rival intercepted a vehicle near (11, 17) (loss)
+[slot 10] rival intercepted a vehicle near (14, 18) (loss)
+{"config": "C2", "day": 0, "parcels": 33, "delivered": 33, "on_time": 23, "on_time_rate": 0.696969696969697, "route_cost": 3188.6500000000005, "interceptions": 5, "encounters": 25, "slips": 100, "replans": 79, "reschedules": 3, "charges": 2, "runtime": 0.6419009559999722}
+Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)

@@ -1,0 +1,123 @@
+{
+  "_comment": "Everything the system reads at run time. At the viva change a value here (or pass --set key=value to run_all.py) and rerun.",
+  "members": [
+    [
+      "Amna Siddiqui",
+      "503743"
+    ],
+    [
+      "Faiza Ilyas",
+      "506156"
+    ],
+    [
+      "M. Abdullah",
+      "505231"
+    ]
+  ],
+  "overrides": {
+    "_comment": "Leave empty to use the generated instance. Examples: \"start\": [12, 10], \"delivery_stops\": [[11, 5], [13, 10], [6, 3]], \"terrain_cost\": {\"road\": 3, \"grass\": 4, \"mud\": 6, \"ford\": 7}, \"blocked\": [[5, 5]], \"unblocked\": [[0, 0]]"
+  },
+  "twists": {
+    "wind_drift": {
+      "schedule": [
+        "E",
+        "E",
+        "S",
+        "S"
+      ],
+      "headwind_factor": 1.5,
+      "tailwind_factor": 0.75,
+      "crosswind_factor": 1.0,
+      "drift_terrains": [
+        "grass",
+        "ford"
+      ]
+    },
+    "fog_partial_observability": {
+      "radius": 2,
+      "metric": "chebyshev",
+      "unknown_cost": "optimistic"
+    },
+    "third_twist": {
+      "name": "tidal_fords",
+      "_options": "null | tidal_fords | heavy_van | priority_deadline (see deliveryagent/twists/third_options.py)",
+      "tidal_fords": {
+        "period": 6,
+        "high_tide_phases": [
+          3,
+          4,
+          5
+        ]
+      },
+      "heavy_van": {
+        "load_alpha": 0.1,
+        "drift_max_load": 1
+      },
+      "priority_deadline": {
+        "stop_index": 0,
+        "deadline_steps": 15
+      },
+      "_status": "provisional: waiting for instructor approval. Set to null, tidal_fords, heavy_van or priority_deadline. CSP rule (f) follows this choice (wind rule when null)."
+    }
+  },
+  "project": {
+    "_comment": "Values marked 'ours' are design choices; the rest is read from the generator (oel_instance.py --project) at run time and can be overridden here.",
+    "overrides": {
+      "_comment": "e.g. \"fleet_size\": 3, \"vehicle_capacity\": 6, \"risk_lambda\": 1.5, \"adversary_search_depth\": 4, \"slip_probability\": 0.3"
+    },
+    "depot": null,
+    "n_addresses": 40,
+    "slot_budget": null,
+    "slot_budget_factor": 1.25,
+    "depot_docks": 2,
+    "class_mix": {
+      "standard": 0.7,
+      "cold_chain": 0.15,
+      "hazmat": 0.15
+    },
+    "rival": {
+      "window": 7,
+      "vehicle_depth": 4,
+      "max_turns": 30,
+      "fuel_factor": 1.6,
+      "n_games": 40,
+      "weights": null
+    },
+    "risk": {
+      "n_sim": 5000,
+      "zones": [
+        "north",
+        "south",
+        "east",
+        "west",
+        "centre"
+      ],
+      "rush_slots": [
+        2,
+        3,
+        8,
+        9
+      ],
+      "laplace": 1.0
+    },
+    "sim": {
+      "n_days": 20,
+      "disruptions_on": true,
+      "delay_penalty": null,
+      "battery_slots": 4,
+      "plan_margin": 0.85,
+      "_plan_margin": "CSP plans tours to fill only this share of a slot, leaving slack for slips, delays and the rival (ours)",
+      "_delay_penalty": "real extra cost factor of a cell when its zone is delayed; null = the instance's lambda, so the risk model and the world agree"
+    },
+    "csp": {
+      "bt_time_limit_s": 60,
+      "mc_max_steps": 20000,
+      "mc_restarts": 5
+    },
+    "dispatcher": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "_providers": "offline | anthropic | openai | gemini | groq (API key from env var)"
+    }
+  }
+}

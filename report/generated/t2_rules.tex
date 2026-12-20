@@ -1,0 +1,12 @@
+\begin{tabular}{llp{4.6cm}}
+\toprule
+\textbf{rule} & \textbf{scope} & \textbf{condition} \\
+\midrule
+(a) window & unary & e\_p <= s\_p <= l\_p (width 2 slots) \\
+(b) class & unary & class(p) in caps(v\_p); classes cold\_chain, hazmat \\
+(c) capacity & global per (v,s) & |{p : X\_p = (v,s)}| <= 8 \\
+(d) travel & global per (v,s) & shortest tour depot-parcels-depot with OEL cost(a,b) <= B = 213.8 \\
+(e) depot & global per slot & vehicles loading in slot s <= 2 docks \\
+(f) twist: tidal\_fords & unary & a ford-dependent address is never served in a high-tide slot (s mod 6 in {3,4,5}) \\
+\bottomrule
+\end{tabular}

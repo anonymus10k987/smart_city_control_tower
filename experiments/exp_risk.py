@@ -1,0 +1,138 @@
+"""Task 3 experiments: network graph, learned tables, exact vs rejection sampling, route change."""
+import numpy as np
+import pandas as pd
+
+from controltower.risk import QUERIES, RiskModel, resolve_query
+from deliveryagent.viz import draw_grid, terrain_legend
+from experiments.common import log, plt, save_fig, save_table
+
+
+def draw_graph(rm, stamp):
+    pos = {"Weather": (0.0, 1.0), "RushHour": (1.0, 1.0), rm.c1: (2.0, 1.0), rm.c2: (3.0, 1.0),
+           "Congestion": (1.5, 0.0), "Delay": (0.5, -1.0)}
+    fig, ax = plt.subplots(figsize=(3.4, 2.2))
+    for x, pa in rm.parents.items():
+        for p in pa:
+            (x0, y0), (x1, y1) = pos[p], pos[x]
+            ax.annotate("", xy=(x1, y1 + 0.18 if y1 < y0 else y1), xytext=(x0, y0 - 0.18 if y1 < y0 else y0),
+                        arrowprops=dict(arrowstyle="-|>", color="black", lw=0.7, shrinkA=8, shrinkB=8))
+    for name, (x, y) in pos.items():
+        ax.text(x, y, name, ha="center", va="center", fontsize=7.5,
+                bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="black", lw=0.7))
+    ax.set_xlim(-0.6, 3.6)
+    ax.set_ylim(-1.4, 1.4)
+    ax.axis("off")
+    save_fig(fig, "fig_t3_network", stamp)
+
+
+def run(ctx, quick=False):
+    stamp = ctx.stamp
+    log("\n=== Task 3: delivery risk (Bayesian network) ===")
+    rm = RiskModel(ctx)
+    log(f"simulator runs used for counting: {len(rm.data)}; Laplace alpha {rm.alpha}")
+    draw_graph(rm, stamp)
+
+    # ---- learned tables
+    rows = []
+    for x in ("Weather", "RushHour", rm.c1, rm.c2):
+        rows.append({"table": f"P({x})", "condition": "-",
+                     **{s: rm.cpt[x][i] for i, s in enumerate(rm.states[x])}})
+    df = pd.DataFrame(rows).fillna("")
+    save_table(df, "t3_cpt_roots", "Root tables estimated by counting", stamp, floatfmt=".3f")
+    rows = []
+    n = rm.parent_counts("Congestion")
+    for w in range(3):
+        for r in range(2):
+            for a in range(2):
+                for b in range(2):
+                    p = rm.cpt["Congestion"][w, r, a, b]
+                    rows.append({"Weather": rm.states["Weather"][w], "Rush": "ny"[r], rm.c1[:9]: "ny"[a],
+                                 rm.c2[:9]: "ny"[b], "N": int(n[w, r, a, b]),
+                                 "low": p[0], "medium": p[1], "high": p[2]})
+    df = pd.DataFrame(rows)
+    save_table(df, "t3_cpt_congestion", "P(Congestion | Weather, RushHour, causes) by counting (N = samples)",
+               stamp, floatfmt=".2f")
+    rows = []
+    n = rm.parent_counts("Delay")
+    for g in range(3):
+        for w in range(3):
+            rows.append({"Congestion": rm.states["Congestion"][g], "Weather": rm.states["Weather"][w],
+                         "N": int(n[g, w]), "P(delay=yes)": rm.cpt["Delay"][g, w][1]})
+    save_table(pd.DataFrame(rows), "t3_cpt_delay", "P(Delay | Congestion, Weather) by counting", stamp,
+               floatfmt=".3f")
+
+    # ---- exact vs rejection sampling
+    rows = []
+    seeds = range(5 if quick else 20)
+    for name, var, ev, why in QUERIES:
+        v, e = resolve_query(rm, var, ev)
+        target = "yes" if "yes" in rm.states[v] else rm.states[v][-1]
+        ex = rm.exact(v, e)[target]
+        row = {"query": name, "question": f"P({v}={target} | " + ", ".join(f"{k}={x}" for k, x in e.items()) + ")",
+               "exact": ex}
+        for N in (1000, 100000):
+            est, acc, errs = [], [], []
+            for sd in seeds:
+                r, a = rm.rejection(v, e, N, seed=sd)
+                if a:
+                    est.append(r[target])
+                    errs.append(abs(r[target] - ex))
+                acc.append(a)
+            row[f"RS {N // 1000}k"] = float(np.mean(est)) if est else float("nan")
+            row[f"|err| {N // 1000}k"] = float(np.mean(errs)) if errs else float("nan")
+            row[f"kept {N // 1000}k"] = float(np.mean(acc))
+        rows.append(row)
+    df = pd.DataFrame(rows)
+    save_table(df, "t3_queries", f"Exact inference (pgmpy VE) vs our rejection sampling, mean over {len(seeds)} seeds",
+               stamp, floatfmt=".3f")
+    a, b = df.loc[df["query"] == "Q4a", "exact"].item(), df.loc[df["query"] == "Q4b", "exact"].item()
+    log(f"explaining away: P({rm.c1}=yes | congestion high) = {a:.3f} -> {b:.3f} once {rm.c2}=yes is observed")
+
+    # ---- route that changes because of risk
+    example = route_change_example(ctx, rm)
+    if example:
+        base, risky, info = example
+        fig, ax = plt.subplots(figsize=(3.4, 3.4))
+        draw_grid(ax, ctx.grid, ctx.depot, [info["goal"]], ctx.inst.terrain_cost, show_ids=False)
+        zm = ctx.zone_map()
+        hot = np.zeros(ctx.grid.shape)
+        for z, p in info["zone_risk"].items():
+            hot[zm == z] = p
+        ax.imshow(np.ma.masked_where(hot < max(info["zone_risk"].values()) - 1e-9, hot), cmap="Greys",
+                  alpha=0.35, vmin=0, vmax=1, interpolation="nearest")
+        ax.plot([c for _, c in base.cells], [r for r, _ in base.cells], "k-", lw=1.6, label=f"plain cost ({info['base_cost']:.1f})")
+        ax.plot([c + 0.15 for _, c in risky.cells], [r + 0.15 for r, _ in risky.cells], "k--", lw=1.6,
+                label=f"risk-aware ({info['risk_true_cost']:.1f} plain, {risky.cost:.1f} risk)")
+        ax.set_title(f"Risky zone shaded: {info['hot_zone']} (P={max(info['zone_risk'].values()):.2f})")
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.3), ncol=1, frameon=False)
+        save_fig(fig, "fig_t3_route_change", stamp, y=-0.1)
+        save_table(pd.DataFrame([{k: (str(v) if isinstance(v, (dict, tuple)) else v) for k, v in info.items()}]),
+                   "t3_route_change", "Route change caused by risk-aware costs", stamp, tex=False)
+    return rm
+
+
+def route_change_example(ctx, rm):
+    """Find a (day, slot, address) where the risk-aware route differs from the plain one."""
+    for d in range(40):
+        rng = np.random.default_rng(900 + d)
+        day = rm.sim.day(rng)
+        for slot in rm.sim.rush_slots:
+            mult, zr = rm.multiplier(day, slot)
+            if max(zr.values()) - min(zr.values()) < 0.2:
+                continue
+            P = ctx.risk_planner(mult)
+            for a in ctx.addresses:
+                base = ctx.planner.plan(ctx.depot, [a])
+                risky = P.plan(ctx.depot, [a])
+                if base.cells != risky.cells and len(base.cells) > 8:
+                    true = 0.0
+                    from deliveryagent.world import DeliveryProblem
+                    prob = DeliveryProblem(ctx.planner.world, ctx.depot, [a])
+                    s = prob.initial()
+                    for act in risky.actions:
+                        s, c = prob.step(s, act)
+                        true += c
+                    hot = max(zr, key=zr.get)
+                    return base, risky, {"day": d, "slot": slot, "goal": a, "zone_risk": zr, "hot_zone": hot,
+                                         "base_cost": base.cost, "risk_true_cost": true}
+    return None

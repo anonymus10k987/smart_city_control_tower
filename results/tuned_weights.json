@@ -1,0 +1,17 @@
+{
+  "stamp": "Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)",
+  "features": [
+    "progress",
+    "rival_distance",
+    "fuel_margin",
+    "rival_ahead",
+    "mobility"
+  ],
+  "weights": [
+    10.0,
+    2.0,
+    4.0,
+    -3.0,
+    1.0
+  ]
+}
