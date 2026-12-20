@@ -123,29 +123,21 @@ def run(ctx, quick=False):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     from experiments import maps
-    fig, ax = plt.subplots(figsize=(3.3, 3.5))
-    sub = ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
-    maps.base_map(ax, sub, row0=G.r0, col0=G.c0, tick_step=1)
-    vt = [(s[0][0] - G.r0, s[0][1] - G.c0) for s in o["trace"]]
-    rt = [(s[1][0] - G.r0, s[1][1] - G.c0) for s in o["trace"]]
-    off = 0.13   # the rival is drawn slightly down-right so shared cells show both paths
-    maps.route(ax, rt, color="#808080", lw=1.5, offset=(off, off), z=3)
-    ax.plot([c + off for _, c in rt[1:]], [r_ + off for r_, _ in rt[1:]], "x", color="#808080", ms=4.5, mew=1.3, zorder=3.5)
-    maps.route(ax, vt, color="black", lw=1.8, z=4)
-    ax.plot([c for _, c in vt[1:]], [r_ for r_, _ in vt[1:]], "o", color="black", ms=3.2, zorder=4.5)
-    maps.marker(ax, (rt[0][0] + off, rt[0][1] + off), "rival", size=7)
-    maps.marker(ax, vt[0], "start", size=8)
-    maps.marker(ax, (G.goal[0] - G.r0, G.goal[1] - G.c0), "goal", size=7)
-    ax.set_xlabel("column")
-    ax.set_ylabel("row")
-    ax.set_title(f"{G.w}x{G.w} window: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)", fontsize=8)
+    fig, ax = plt.subplots(figsize=(3.4, 3.9))
+    vpos, rpos, slipped = maps.draw_game(ax, G, o)
     from matplotlib.lines import Line2D
-    handles = [maps.marker_handle("start", "vehicle start", 6), maps.marker_handle("goal", "goal (customer)", 6),
-               Line2D([], [], color="black", lw=1.8, marker="o", ms=3.2, label="our vehicle"),
-               maps.marker_handle("rival", "rival start", 6),
-               Line2D([], [], color="#808080", lw=1.5, marker="x", ms=4.5, mew=1.3, label=f"rival ({G.rival_type})"),
+    handles = [Line2D([], [], ls="", marker="o", mfc="black", mec="black", ms=6, label="our vehicle after turn t"),
+               Line2D([], [], ls="", marker="o", mfc="white", mec="#7a7a7a", ms=6, label=f"rival ({G.rival_type}) after turn t"),
+               Line2D([], [], ls="", marker="s", mfc="black", mec="black", ms=5.5, label="turn with a slip"),
+               Line2D([], [], color="black", lw=1.2, ls="--", label="slipped move"),
+               Line2D([], [], ls="", marker="s", mfc="none", mec="black", ms=8, mew=1.4, label="goal (customer)"),
                maps.terrain_handles()[-1]]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, frameon=False,
-              fontsize=6.5, columnspacing=0.8, handlelength=1.8)
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False,
+              fontsize=6.3, columnspacing=1.0, handlelength=1.8)
+    story = []
+    for m in o["moves"]:
+        story.append(f"t{m['turn']}: planned {m['planned'][0]}, did {m['done'][0]}" + (" (slip)" if m["slipped"] else ""))
+    log("game figure: " + "; ".join(story))
+    log(f"game figure: vehicle {vpos} rival {rpos}")
     save_fig(fig, "fig_t1_game", stamp)
     return {"weights": weights}

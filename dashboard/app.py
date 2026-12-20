@@ -98,8 +98,8 @@ with tabs[0]:
                         ls="-", marker=["o", "s", "^", "D"][v % 4], ms=2.2, markevery=4, lw=1.4, label=f"V{p['vehicle']} ({len(p['parcels'])} parcels)")
         rv = [c for s, c in trace["rival"] if s == slot]
         if rv:
-            ax.plot([c for _, c in rv], [r for r, _ in rv], "-", color="#9a9a9a", lw=0.9)
-            ax.plot(rv[-1][1], rv[-1][0], "X", color="black", ms=9, label="rival")
+            ax.plot([c for _, c in rv], [r for r, _ in rv], "-", color="#9a9a9a", lw=0.9, label="rival trail (this slot)")
+            ax.plot(rv[-1][1], rv[-1][0], "X", color="black", ms=9, label="rival now")
         for a in ctx.addresses:
             ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3.5)
         terrain_legend(ax, ctx.inst.terrain_cost, loc="upper left", anchor=(1.01, 1.0))
@@ -164,22 +164,26 @@ with tabs[3]:
     o = play(G, vehicle_depth=depth, seed=3000 + int(seed), record=True)
     st.write(f"Outcome: **{o['outcome']}** in {o['turns']} turns · slips {o['slips']} · replans {o['replans']} · "
              f"nodes searched {o['vehicle_nodes'] + o['rival_nodes']} · weights {G.weights}")
-    k = st.slider("move", 0, len(o["trace"]) - 1, len(o["trace"]) - 1)
-    fig, ax = plt.subplots(figsize=(4, 4))
-    sub = ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
-    draw_grid(ax, sub, (G.vstart[0] - G.r0, G.vstart[1] - G.c0), [(G.goal[0] - G.r0, G.goal[1] - G.c0)], show_ids=False)
-    vt = [(s[0][0] - G.r0, s[0][1] - G.c0) for s in o["trace"][:k + 1]]
-    rt = [(s[1][0] - G.r0, s[1][1] - G.c0) for s in o["trace"][:k + 1]]
-    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-o", ms=3)
-    ax.plot([c + 0.13 for _, c in rt], [r_ + 0.13 for r_, _ in rt], "-x", color="#808080", ms=4, lw=1.4)
-    ax.plot(rt[-1][1], rt[-1][0], "X", color="black", ms=10)
+    nturn = len(o["moves"])
+    k = st.slider("show up to turn", 0, nturn, nturn)
+    from experiments import maps
+    fig, ax = plt.subplots(figsize=(4, 4.3))
+    maps.draw_game(ax, G, o, upto=k)
     gcol, tcol = st.columns([1, 1])
     with gcol:
         st.pyplot(stamped(fig, ctx))
     with tcol:
-        st.markdown("**Moves so far**")
-        st.dataframe(pd.DataFrame([{"turn": t, "vehicle": str(s[0]), "rival": str(s[1])}
-                                   for t, s in enumerate(o["trace"][:k + 1])]), hide_index=True)
+        st.markdown("**Turns so far** (black = our vehicle, grey = rival; square box = slip)")
+        tr = o["trace"]
+        rows = [{"turn": 0, "vehicle planned": "-", "vehicle did": "start", "slip": "",
+                 "vehicle at": str(tr[0][0]), "rival at": str(tr[0][1])}]
+        for m in o["moves"][:k]:
+            t = m["turn"]
+            vi, ri = 2 * t - 1, min(2 * t, len(tr) - 1)
+            rows.append({"turn": t, "vehicle planned": m["planned"][0], "vehicle did": m["done"][0],
+                         "slip": "yes" if m["slipped"] else "", "vehicle at": str(tr[vi][0]),
+                         "rival at": str(tr[ri][1]) if 2 * t < len(tr) else "(game over)"})
+        st.dataframe(pd.DataFrame(rows), hide_index=True)
 
 # ------------------------------------------------------------------ Dispatcher
 with tabs[4]:

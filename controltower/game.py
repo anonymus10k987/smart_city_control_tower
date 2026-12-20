@@ -258,12 +258,16 @@ def play(game, vehicle_depth=None, rival_depth=None, slip=None, seed=0, method="
     rng = np.random.default_rng(seed)
     s = game.initial()
     trace = [s] if record else None
+    moves_log = []
     slips = replans = vnodes = rnodes = 0
     t0 = time.perf_counter()
     while game.terminal(s) is None:
         _, move, n = game.search(s, vd, True, method)
         vnodes += n
+        planned = move
         move, slipped = game.apply_slip(s, move, rng, p)
+        if record:
+            moves_log.append({"turn": s[3] // 2 + 1, "planned": planned, "done": move, "slipped": bool(slipped)})
         if slipped:
             slips += 1
             replans += 1          # the plan was made for another cell: search again from the new one
@@ -280,7 +284,8 @@ def play(game, vehicle_depth=None, rival_depth=None, slip=None, seed=0, method="
     t = game.terminal(s)
     return {"outcome": {1: "win", 0: "draw", -1: "loss"}[t], "turns": s[3] // 2 + s[3] % 2,
             "slips": slips, "replans": replans, "vehicle_nodes": vnodes, "rival_nodes": rnodes,
-            "fuel_left": s[2], "runtime": time.perf_counter() - t0, "trace": trace}
+            "fuel_left": s[2], "runtime": time.perf_counter() - t0, "trace": trace,
+            "moves": moves_log}
 
 
 def random_setup(ctx, rng, min_goal_dist=4):

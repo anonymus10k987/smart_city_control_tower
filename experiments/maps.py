@@ -115,3 +115,58 @@ def zone(ax, mask, hatch="////", color="#4d4d4d"):
                 segs.append(((c + .5, c + .5), (r - .5, r + .5)))
     for xs, ys in segs:
         ax.plot(xs, ys, color="black", lw=1.1, zorder=1.2, solid_capstyle="projecting")
+
+
+def draw_game(ax, G, o, upto=None):
+    """One rival game: numbered positions after each turn for both agents, slipped moves dashed,
+    slip turns in square boxes, the goal outlined. upto = last turn to show (None = all)."""
+    sub = G.ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
+    base_map(ax, sub, row0=G.r0, col0=G.c0, tick_step=1)
+    tr = o["trace"] if upto is None else o["trace"][:2 * upto + 1]
+    # positions after each turn: vehicle after its move (odd trace index), rival after its reply (even)
+    vpos = [tr[0][0]] + [tr[i][0] for i in range(1, len(tr), 2)]
+    rpos = [tr[0][1]] + [tr[i][1] for i in range(2, len(tr), 2)]
+    vpos = [(r - G.r0, c - G.c0) for r, c in vpos]
+    rpos = [(r - G.r0, c - G.c0) for r, c in rpos]
+    slipped = {m["turn"] for m in o["moves"] if m["slipped"] and (upto is None or m["turn"] <= upto)}
+    VO, RO = (-0.14, -0.14), (0.14, 0.14)     # vehicle drawn up-left of the cell centre, rival down-right
+
+    def arrows(pos, off, color, lw, dashed_turns=()):
+        for t in range(1, len(pos)):
+            a_, b_ = pos[t - 1], pos[t]
+            if a_ == b_:
+                continue
+            dr, dc = b_[0] - a_[0], b_[1] - a_[1]
+            side = 0.09 if (dr > 0 or dc > 0) else -0.09      # opposite directions get opposite sides
+            pr, pc = (0, side) if dc == 0 else (side, 0)
+            ax.annotate("", xy=(b_[1] + off[1] + pc, b_[0] + off[0] + pr),
+                        xytext=(a_[1] + off[1] + pc, a_[0] + off[0] + pr),
+                        arrowprops=dict(arrowstyle="-|>", color=color, lw=lw, mutation_scale=7,
+                                        linestyle=(0, (3, 2)) if t in dashed_turns else "-",
+                                        shrinkA=7, shrinkB=7), zorder=4)
+
+    arrows(rpos, RO, "#7a7a7a", 1.2)
+    arrows(vpos, VO, "black", 1.5, dashed_turns=slipped)
+
+    def labels(pos, corner, face, edge, txt, boxed=()):
+        """Turn numbers in a corner of the cell; a cell visited again gets the next number beside it."""
+        seen = {}
+        for t, cell in enumerate(pos):
+            k = seen.get(cell, 0)
+            seen[cell] = k + 1
+            x = cell[1] + corner[1] + (0.24 * k if corner[1] < 0 else -0.24 * k)
+            y = cell[0] + corner[0]
+            ax.text(x, y, str(t), ha="center", va="center", fontsize=5.4, color=txt, zorder=7,
+                    bbox=dict(boxstyle="square,pad=0.2" if t in boxed else "circle,pad=0.2", fc=face, ec=edge, lw=0.7))
+
+    labels(vpos, (-0.3, -0.3), "black", "black", "white", boxed=slipped)
+    labels(rpos, (0.3, 0.3), "white", "#7a7a7a", "#4d4d4d")
+    goal = (G.goal[0] - G.r0, G.goal[1] - G.c0)
+    ax.plot(goal[1], goal[0], "s", mfc="none", mec="black", ms=15, mew=1.6, zorder=3)
+    ax.set_xlabel("column")
+    ax.set_ylabel("row")
+    if upto is None:
+        ax.set_title(f"{G.w}x{G.w} window: {o['outcome']} in {o['turns']} turns, {o['slips']} slips", fontsize=8)
+    else:
+        ax.set_title(f"{G.w}x{G.w} window: after turn {upto} of {o['turns']} ({len(slipped)} slips so far)", fontsize=8)
+    return vpos, rpos, slipped
