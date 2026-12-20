@@ -1,12 +1,12 @@
-\begin{tabular}{llp{4.6cm}}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{9.5cm}@{}}
 \toprule
 \textbf{rule} & \textbf{scope} & \textbf{condition} \\
 \midrule
-(a) window & unary & e\_p <= s\_p <= l\_p (width 2 slots) \\
-(b) class & unary & class(p) in caps(v\_p); classes cold\_chain, hazmat \\
-(c) capacity & global per (v,s) & |{p : X\_p = (v,s)}| <= 8 \\
-(d) travel & global per (v,s) & shortest tour depot-parcels-depot with OEL cost(a,b) <= B = 213.8 \\
-(e) depot & global per slot & vehicles loading in slot s <= 2 docks \\
-(f) twist: tidal\_fords & unary & a ford-dependent address is never served in a high-tide slot (s mod 6 in {3,4,5}) \\
+(a) window & unary & $e_p \le s_p \le l_p$ (window of 2 slots) \\
+(b) class & unary & $\text{class}(p) \in \text{caps}(v_p)$; special classes: cold chain, hazmat \\
+(c) capacity & per $(v,s)$ & $|G_{vs}| \le 8$, with $G_{vs} = \{p : X_p = (v,s)\}$ \\
+(d) travel & per $(v,s)$ & $\text{TSP}_{\text{cost}}(\text{depot}, G_{vs}) \le B = 213.8$ (exact Held-Karp tour) \\
+(e) depot & per slot $s$ & $|\{v : G_{vs} \ne \emptyset\}| \le 2$ loading docks \\
+(f) twist: tidal fords & unary & address $a_p$ ford-dependent $\Rightarrow s_p \bmod 6 \notin \{3,4,5\}$ (no high-tide slot) \\
 \bottomrule
 \end{tabular}

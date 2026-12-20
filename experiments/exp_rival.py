@@ -133,6 +133,6 @@ def run(ctx, quick=False):
     ax.set_xticklabels(range(G.c0, G.c0 + G.w))
     ax.set_yticklabels(range(G.r0, G.r0 + G.w))
     ax.set_title(f"7x7 game: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.32), ncol=2, frameon=False)
-    save_fig(fig, "fig_t1_game", stamp, y=-0.08)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
+    save_fig(fig, "fig_t1_game", stamp)
     return {"weights": weights}

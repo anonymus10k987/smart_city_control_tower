@@ -28,19 +28,23 @@ def wide_table(df, path):
 
 
 def draw_graph(rm, stamp):
-    pos = {"Weather": (0.0, 1.0), "RushHour": (1.0, 1.0), rm.c1: (2.0, 1.0), rm.c2: (3.0, 1.0),
-           "Congestion": (1.5, 0.0), "Delay": (0.5, -1.0)}
-    fig, ax = plt.subplots(figsize=(3.4, 2.2))
+    pos = {"Weather": (0.0, 2.0), "RushHour": (1.3, 2.0), rm.c1: (2.6, 2.0), rm.c2: (3.9, 2.0),
+           "Congestion": (2.0, 1.0), "Delay": (1.0, 0.0)}
+    fig, ax = plt.subplots(figsize=(5.0, 2.6))
+    boxes = {}
+    for name, (x, y) in pos.items():
+        states = "/".join(rm.states[name])
+        boxes[name] = ax.text(x, y, f"{name}\n({states})", ha="center", va="center", fontsize=7.5, zorder=3,
+                              bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="black", lw=0.8))
+    fig.canvas.draw()
     for x, pa in rm.parents.items():
         for p in pa:
-            (x0, y0), (x1, y1) = pos[p], pos[x]
-            ax.annotate("", xy=(x1, y1 + 0.18 if y1 < y0 else y1), xytext=(x0, y0 - 0.18 if y1 < y0 else y0),
-                        arrowprops=dict(arrowstyle="-|>", color="black", lw=0.7, shrinkA=8, shrinkB=8))
-    for name, (x, y) in pos.items():
-        ax.text(x, y, name, ha="center", va="center", fontsize=7.5,
-                bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="black", lw=0.7))
-    ax.set_xlim(-0.6, 3.6)
-    ax.set_ylim(-1.4, 1.4)
+            ax.annotate("", xy=pos[x], xytext=pos[p], zorder=4,
+                        arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8, mutation_scale=10,
+                                        patchA=boxes[p].get_bbox_patch(), patchB=boxes[x].get_bbox_patch(),
+                                        shrinkA=1, shrinkB=1))
+    ax.set_xlim(-0.6, 4.5)
+    ax.set_ylim(-0.4, 2.4)
     ax.axis("off")
     save_fig(fig, "fig_t3_network", stamp)
 
@@ -101,11 +105,11 @@ def run(ctx, quick=False):
                 acc.append(a)
             row[f"RS {N // 1000}k"] = float(np.mean(est)) if est else float("nan")
             row[f"|err| {N // 1000}k"] = float(np.mean(errs)) if errs else float("nan")
-            row[f"kept {N // 1000}k"] = float(np.mean(acc))
+            row[f"kept {N // 1000}k"] = int(round(float(np.mean(acc))))
         rows.append(row)
     df = pd.DataFrame(rows)
     save_table(df, "t3_queries", f"Exact inference (pgmpy VE) vs our rejection sampling, mean over {len(seeds)} seeds",
-               stamp, floatfmt=".3f")
+               stamp, floatfmt=".3f", colfmt="llrrrrrrr")
     a, b = df.loc[df["query"] == "Q4a", "exact"].item(), df.loc[df["query"] == "Q4b", "exact"].item()
     log(f"explaining away: P({rm.c1}=yes | congestion high) = {a:.3f} -> {b:.3f} once {rm.c2}=yes is observed")
 
@@ -115,18 +119,22 @@ def run(ctx, quick=False):
         base, risky, info = example
         fig, ax = plt.subplots(figsize=(3.4, 3.4))
         draw_grid(ax, ctx.grid, ctx.depot, [info["goal"]], ctx.inst.terrain_cost, show_ids=False)
+        ax.imshow(np.ones(ctx.grid.shape), cmap="gray", vmin=0, vmax=1, alpha=0.6, zorder=1.5)
         zm = ctx.zone_map()
         hot = np.zeros(ctx.grid.shape)
         for z, p in info["zone_risk"].items():
             hot[zm == z] = p
-        ax.imshow(np.ma.masked_where(hot < max(info["zone_risk"].values()) - 1e-9, hot), cmap="Greys",
-                  alpha=0.35, vmin=0, vmax=1, interpolation="nearest")
-        ax.plot([c for _, c in base.cells], [r for r, _ in base.cells], "k-", lw=1.6, label=f"plain cost ({info['base_cost']:.1f})")
-        ax.plot([c + 0.15 for _, c in risky.cells], [r + 0.15 for r, _ in risky.cells], "k--", lw=1.6,
+        zone_mask = hot >= max(info["zone_risk"].values()) - 1e-9
+        ax.contourf(np.arange(ctx.n), np.arange(ctx.n), zone_mask.astype(float), levels=[0.5, 1.5],
+                    colors="none", hatches=["..."], zorder=2)
+        ax.contour(np.arange(ctx.n), np.arange(ctx.n), zone_mask.astype(float), levels=[0.5], colors="black",
+                   linewidths=1.0, zorder=2)
+        ax.plot([c for _, c in base.cells], [r for r, _ in base.cells], "k-", lw=1.6, zorder=3, label=f"plain cost ({info['base_cost']:.1f})")
+        ax.plot([c + 0.15 for _, c in risky.cells], [r + 0.15 for r, _ in risky.cells], "k--", lw=1.6, zorder=3,
                 label=f"risk-aware ({info['risk_true_cost']:.1f} plain, {risky.cost:.1f} risk)")
-        ax.set_title(f"Risky zone shaded: {info['hot_zone']} (P={max(info['zone_risk'].values()):.2f})")
+        ax.set_title(f"Slot {info['slot']}: riskiest zone {info['hot_zone']} (dotted, P(delay)={max(info['zone_risk'].values()):.2f})")
         ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.3), ncol=1, frameon=False)
-        save_fig(fig, "fig_t3_route_change", stamp, y=-0.1)
+        save_fig(fig, "fig_t3_route_change", stamp)
         save_table(pd.DataFrame([{k: (str(v) if isinstance(v, (dict, tuple)) else v) for k, v in info.items()}]),
                    "t3_route_change", "Route change caused by risk-aware costs", stamp, tex=False)
     return rm

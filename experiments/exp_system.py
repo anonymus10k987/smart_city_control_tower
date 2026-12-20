@@ -50,7 +50,7 @@ def run(ctx, rm, quick=False, provider=None):
         ax.set_ylabel(lab)
         ax.grid(axis="y", alpha=0.3, lw=0.4)
     fig.tight_layout()
-    save_fig(fig, "fig_t4_configs", stamp, y=-0.03)
+    save_fig(fig, "fig_t4_configs", stamp)
 
     day_figure(ctx, rm, stamp)
 
@@ -70,7 +70,7 @@ def run(ctx, rm, quick=False, provider=None):
         logs.append({k: v for k, v in lg.items()})
     df = pd.DataFrame(rows)
     save_table(df, "t4_dispatcher", f"Dispatcher on 10 plain-language requests (provider: {D.provider})", stamp,
-               colfmt="rp{3.6cm}llp{4.6cm}lp{2.2cm}")
+               colfmt="rp{4.2cm}llp{5.4cm}lp{2.0cm}")
     with open(os.path.join(OUT, f"dispatcher_log_{D.provider}.json"), "w") as f:
         json.dump({"stamp": stamp, "provider": D.provider,
                    "runs": [{k: v for k, v in l.items()} for l in logs]}, f, indent=1, default=str)
@@ -83,6 +83,8 @@ def day_figure(ctx, rm, stamp):
     S.run()
     fig, ax = plt.subplots(figsize=(3.4, 3.4))
     draw_grid(ax, ctx.grid, ctx.depot, [], ctx.inst.terrain_cost, show_ids=False)
+    n = ctx.grid.shape[0]
+    ax.imshow(np.ones((n, n)), cmap="gray", vmin=0, vmax=1, alpha=0.6, zorder=1.5)   # fade terrain so routes read
     styles = ["-", "--", ":", "-."]
     seen = set()
     for p in S.trace["paths"]:
@@ -96,16 +98,16 @@ def day_figure(ctx, rm, stamp):
             cur.append(c1)
         segs.append(cur)
         for k, sg in enumerate(segs):
-            ax.plot([c for _, c in sg], [r for r, _ in sg], color="black", ls=styles[v % 4], lw=0.9, alpha=0.8,
+            ax.plot([c for _, c in sg], [r for r, _ in sg], color="black", ls=styles[v % 4], lw=1.3, zorder=3,
                     label=f"vehicle {v}" if v not in seen else None)
             seen.add(v)
     rv = [c for _, c in S.trace["rival"]][::5]
     if rv:
-        ax.plot([c for _, c in rv], [r for r, _ in rv], "x", color="#555555", ms=2.5, label="rival (sampled)")
+        ax.plot([c for _, c in rv], [r for r, _ in rv], "x", color="#555555", ms=3, zorder=3, label="rival (sampled)")
     for a in ctx.addresses:
-        ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3)
+        ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3, zorder=4)
     ax.set_title(f"Day 0, C2: on-time {S.result['on_time_rate'] * 100:.0f}%, {S.result['interceptions']} interceptions")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, frameon=False, fontsize=6.5)
-    save_fig(fig, "fig_t4_day", stamp, y=-0.13)
+    save_fig(fig, "fig_t4_day", stamp)
     with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
         f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")

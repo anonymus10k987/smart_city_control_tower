@@ -46,6 +46,7 @@ def save_table(df, name, title, stamp, floatfmt=".2f", tex=True, colfmt=None):
     if tex:
         cols = list(df.columns)
         fmt = colfmt or ("l" + "r" * (len(cols) - 1))
+        fmt = fmt.replace("p{", r">{\raggedright\arraybackslash}p{")   # wrapped columns: ragged right, no gaps
         lines = [r"\begin{tabular}{" + fmt + "}", r"\toprule",
                  " & ".join(r"\textbf{" + _tex_escape(c) + "}" for c in cols) + r" \\", r"\midrule"]
         for _, row in df.iterrows():
@@ -62,8 +63,13 @@ def save_table(df, name, title, stamp, floatfmt=".2f", tex=True, colfmt=None):
     log(f"\n[{name}] {title}\n{stamp}\n" + df.to_string(index=False))
 
 
-def save_fig(fig, name, stamp, y=-0.01):
-    add_stamp(fig, stamp, y=y)
+def save_fig(fig, name, stamp, y=None):
+    """Save PNG + PDF with the member stamp placed just below everything else in the figure
+    (axis labels and legends included), so it never overlaps them."""
+    fig.canvas.draw()
+    bb = fig.get_tightbbox(fig.canvas.get_renderer())
+    low = bb.y0 / fig.get_figheight()
+    fig.text(0.5, low - 0.015, stamp, ha="center", va="top", fontsize=6.5, color=BLUE)
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(FIG, f"{name}.{ext}"), bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)

@@ -7,6 +7,13 @@ from controltower import csp as K
 from deliveryagent.stats import mean_ci
 from experiments.common import log, plt, pm, save_fig, save_table
 
+RULE_F_TEX = {
+    "tidal_fords": r"address $a_p$ ford-dependent $\Rightarrow s_p \bmod 6 \notin \{3,4,5\}$ (no high-tide slot)",
+    "heavy_van": r"leg cost $\times\,(1 + 0.1\,(n_{\text{on board}} - 1))$ inside rule (d)",
+    "priority_deadline": r"urgent parcel: $s_p = e_p$ (first slot of its window)",
+    "wind_drift": r"hazmat parcel not sent to a grass/ford address in a south-wind slot",
+}
+
 RULE_F = {
     "tidal_fords": "a ford-dependent address is never served in a high-tide slot (s mod 6 in {3,4,5})",
     "heavy_van": "leg cost x (1 + 0.1 (parcels on board - 1)) inside rule (d)",
@@ -28,6 +35,23 @@ def rules_table(ctx, stamp):
     ]
     df = pd.DataFrame(rows, columns=["rule", "scope", "condition"])
     save_table(df, "t2_rules", "CSP rules (variables X_p = (vehicle, slot))", stamp, colfmt="llp{4.6cm}")
+    # the report gets the same rules written as mathematics
+    tex = [
+        ("(a) window", "unary", rf"$e_p \le s_p \le l_p$ (window of {e['time_window_width_slots']} slots)"),
+        ("(b) class", "unary", r"$\text{class}(p) \in \text{caps}(v_p)$; special classes: " + ", ".join(c.replace("_", " ") for c in e["special_parcel_classes"])),
+        ("(c) capacity", r"per $(v,s)$", rf"$|G_{{vs}}| \le {e['vehicle_capacity']}$, with $G_{{vs}} = \{{p : X_p = (v,s)\}}$"),
+        ("(d) travel", r"per $(v,s)$", rf"$\text{{TSP}}_{{\text{{cost}}}}(\text{{depot}}, G_{{vs}}) \le B = {ctx.slot_budget:.1f}$ (exact Held-Karp tour)"),
+        ("(e) depot", r"per slot $s$", rf"$|\{{v : G_{{vs}} \ne \emptyset\}}| \le {ctx.pc['depot_docks']}$ loading docks"),
+        (r"(f) twist: " + rule.replace("_", " "), "unary" if rule != "heavy_van" else r"per $(v,s)$", RULE_F_TEX[rule]),
+    ]
+    lines = [r"\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{9.5cm}@{}}", r"\toprule",
+             r"\textbf{rule} & \textbf{scope} & \textbf{condition} \\", r"\midrule"]
+    lines += [" & ".join(r) + r" \\" for r in tex]
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    import os
+    from experiments.common import GEN
+    with open(os.path.join(GEN, "t2_rules.tex"), "w") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def run(ctx, quick=False):
@@ -93,20 +117,32 @@ def run(ctx, quick=False):
 
     # ---- schedule figure (daily instance)
     if "daily" in schedules:
-        F, sol = schedules["daily"]
-        fig, ax = plt.subplots(figsize=(3.4, 2.0))
-        tours = F.tours(sol)
-        hatch = {"standard": "", "cold_chain": "///", "hazmat": "xxx"}
-        for (v, s), t in tours.items():
-            classes = [F.parcels[i].cls for i in t["parcels"]]
-            frac = t["cost"] / F.B
-            ax.barh(v, frac * 0.9, left=s, height=0.6, color="white", edgecolor="black", lw=0.6,
-                    hatch=hatch["hazmat"] if "hazmat" in classes else hatch["cold_chain"] if "cold_chain" in classes else "")
-            ax.text(s + 0.05, v, str(len(t["parcels"])), va="center", fontsize=6)
-        ax.set_yticks(range(ctx.ext["fleet_size"]))
-        ax.set_yticklabels([f"V{v}" for v in range(ctx.ext["fleet_size"])])
-        ax.set_xticks(range(ctx.ext["horizon_slots"] + 1))
-        ax.set_xlabel("time slot (bar length = tour cost / B; number = parcels)")
-        ax.set_xlim(0, ctx.ext["horizon_slots"])
-        ax.invert_yaxis()
-        save_fig(fig, "fig_t2_schedule", stamp, y=-0.06)
+        schedule_figure(ctx, *schedules["daily"], stamp)
+
+
+def schedule_figure(ctx, F, sol, stamp):
+    from matplotlib.patches import Patch
+    fig, ax = plt.subplots(figsize=(6.4, 2.4))
+    tours = F.tours(sol)
+    hatch = {"standard": "", "cold_chain": "////", "hazmat": "xxxx"}
+    for (v, s), t in tours.items():
+        classes = [F.parcels[i].cls for i in t["parcels"]]
+        cls = "hazmat" if "hazmat" in classes else "cold_chain" if "cold_chain" in classes else "standard"
+        frac = min(t["cost"] / F.B, 1.0)
+        ax.barh(v, frac * 0.92, left=s + 0.04, height=0.55, color="white", edgecolor="black", lw=0.7,
+                hatch=hatch[cls])
+        ax.text(s + 0.5, v - 0.42, f"{len(t['parcels'])}", ha="center", va="bottom", fontsize=7)
+    H = ctx.ext["horizon_slots"]
+    for x in range(H + 1):
+        ax.axvline(x, color="#cccccc", lw=0.4, zorder=0)
+    ax.set_yticks(range(ctx.ext["fleet_size"]))
+    ax.set_yticklabels([f"V{v}" for v in range(ctx.ext["fleet_size"])])
+    ax.set_xticks([x + 0.5 for x in range(H)])
+    ax.set_xticklabels(range(H))
+    ax.set_xlim(0, H)
+    ax.set_ylim(ctx.ext["fleet_size"] - 0.5, -0.75)
+    ax.set_xlabel("time slot (bar length = tour cost / B; number above a bar = parcels in the tour)")
+    ax.legend(handles=[Patch(facecolor="white", edgecolor="black", hatch=hatch[c], label=c.replace("_", " ") +
+                             (" on board" if c != "standard" else " only")) for c in ("standard", "cold_chain", "hazmat")],
+              loc="upper center", bbox_to_anchor=(0.5, -0.32), ncol=3, frameon=False, fontsize=7)
+    save_fig(fig, "fig_t2_schedule", stamp)
