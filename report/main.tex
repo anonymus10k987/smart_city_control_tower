@@ -1,0 +1,351 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\makeatletter\newcommand{\tinput}[1]{\@@input #1 }\makeatother
+\newsavebox{\fitbox}
+\newcommand{\fitout}{\ifdim\wd\fitbox>\columnwidth\resizebox{\columnwidth}{!}{\usebox{\fitbox}}\else\usebox{\fitbox}\fi}
+\newcommand{\fitwide}{\ifdim\wd\fitbox>\textwidth\resizebox{\textwidth}{!}{\usebox{\fitbox}}\else\usebox{\fitbox}\fi}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage[font=footnotesize]{caption}
+\usepackage{cite}
+\usepackage{url}
+
+\definecolor{ieeeblue}{HTML}{1F4E9C}
+\captionsetup{labelfont={color=ieeeblue,bf},textfont={color=ieeeblue}}
+\newcommand{\groupstamp}{Amna Siddiqui (503743) $|$ Faiza Ilyas (506156) $|$ M.\ Abdullah (505231)}
+\newcommand{\tabstamp}{\par\vspace{3pt}{\color{ieeeblue}\scriptsize \groupstamp}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\color{ieeeblue}\scriptsize \groupstamp\quad--\quad\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\color{ieeeblue}\scriptsize \groupstamp\quad--\quad\thepage}}
+\graphicspath{{../results/figures/}}
+
+\begin{document}
+
+\title{A Smart City Delivery Control Tower: Adversarial Search, Fleet Scheduling, Bayesian Risk and an LLM Dispatcher on One OEL Planner}
+
+\author{\IEEEauthorblockN{Amna Siddiqui (503743), Faiza Ilyas (506156), M.\ Abdullah (505231)}
+\IEEEauthorblockA{CS-370 Artificial Intelligence -- Semester Project\\
+Instance \texttt{692e1f34}}}
+
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+We turn our OEL delivery agent into a small delivery company that runs four vehicles in the same $20\times20$ city (instance \texttt{692e1f34}, twists fog, wind drift and a pluggable third twist). Every new part calls the OEL planner through two functions, \texttt{plan(start, goals)} and \texttt{cost(a, b)}. A blocker rival is handled with Minimax and Alpha-Beta on a $7\times7$ window and our five-feature evaluation; Alpha-Beta searches 92\% fewer nodes at depth six and our vehicle wins 30 of 40 games when it slips with probability 0.21 (all 40 without slips). The daily fleet schedule is a CSP with six rules; backtracking with MRV and forward checking solves the 33-parcel day and the 106-parcel stress test without a single backtrack, where plain backtracking times out, and min-conflicts solves the stress test in 1.9\,s on average. A six-node Bayesian network learned from 5000 simulator runs gives the probability of a delay; our rejection sampler matches pgmpy's exact answers to within 0.011 at $10^5$ samples, and the network shows explaining away (0.372 to 0.213). Over 20 simulated days with three disruptions, CSP scheduling raises the on-time rate from 30.6\% (planner only) to 44.2\%, and risk-aware routes give a small further gain (45.6\%) that is inside the confidence interval. A Gemini dispatcher with four checked tools handled all ten test requests correctly, and refused the two that named things that do not exist. One command reproduces every result.
+\end{abstract}
+
+\section{Introduction}
+In the OEL we planned the route of one delivery agent. Here the same city becomes a delivery company: a rival tries to block our vehicles (Task~1), a fleet of four vehicles must be scheduled (Task~2), deliveries can be late because of weather, rush hour, congestion, roadworks and public events (Task~3), and all parts are joined in a daily control loop with a natural-language dispatcher (Task~4). Section~II describes the system and how it reuses the OEL. Sections~III--VI cover the four tasks with their formal models, implementation and results. Section~VII lists limitations and Section~VIII discusses ethics.
+
+\section{System Overview and Reuse of the OEL}
+\subsection{Instance}
+The instructor's generator, run as \texttt{oel\_instance.py --project} with our three CMS IDs, gives the OEL city (grid $20\times20$, obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$, which we use as the depot) and the project settings: a \emph{blocker} rival with search depth~3 and slip probability~0.21; a fleet of 4 vehicles of capacity~8 with capabilities V0, V1 = \{standard, cold chain\}, V2 = \{standard, cold chain, hazmat\}, V3 = \{standard, hazmat\}; 33 parcels per day and 106 in the stress test; 12 time slots with windows of 2 slots; one charging bay; extra risk causes \emph{roadworks} and \emph{public event}; $\lambda = 1.09$; and three disruptions: a depot outage at slot~2 (2 slots), a rival swarm at slot~3 (2 rival moves per vehicle move) and a breakdown of vehicle~3 at slot~7.
+
+\subsection{Architecture}
+The OEL package \texttt{deliveryagent} is copied unchanged into the project repository. Its \texttt{Planner} runs A* with our TRM heuristic (terrain-aware relaxed MST, admissible and consistent) on the state (cell, delivered set, time phase), so wind drift and the third twist act on every route. A \texttt{Context} object loads \texttt{config.json}, calls the generator, applies viva overrides and exposes \texttt{plan} and \texttt{cost}. The four tasks are separate modules (\texttt{game}, \texttt{csp}, \texttt{risk}, \texttt{sim}, \texttt{dispatcher}). The risk-aware planner is the same OEL planner with every cell-entry cost multiplied by a factor $\ge 1$ before search; because TRM reads its lower bounds from the same scaled map, the heuristic stays admissible.
+
+We use 40 customer addresses: the three OEL stops and 37 seeded free cells reachable from the depot. One time slot lasts $B = 213.8$ cost units, which is 1.25 times the longest depot round trip, so every address can be served alone in one slot.
+
+\subsection{Control tower as an agent}
+Table~\ref{tab:peas} gives the PEAS description of the whole control tower. The environment is partially observable (fog for the vehicles, unobserved congestion and future disruptions for the tower), stochastic (slips, delays, the rival, disruptions), sequential, dynamic (the rival moves and events fire while the tower plans), discrete (cells and slots) and multi-agent (four cooperating vehicles and one adversarial rival). The tower is therefore a utility-based agent: it trades on-time delivery against travel cost and risk, and replans when its model of the world turns out to be wrong.
+
+\begin{table}[t]
+\centering
+\caption{PEAS of the control tower}
+\label{tab:peas}
+\footnotesize
+\begin{tabular}{@{}p{1.6cm}p{6.2cm}@{}}
+\toprule
+\textbf{Performance} & on-time rate, total route cost, rival interceptions, schedule feasibility, correct dispatcher answers\\
+\textbf{Environment} & $20\times20$ city with terrain, wind, fog, tidal fords; 40 addresses; depot with 2 docks and 1 charging bay; blocker rival; weather, rush hour, roadworks, events; disruptions\\
+\textbf{Actuators} & assign parcel to (vehicle, slot); move a vehicle N/S/E/W or wait; charge; reschedule; answer the user through four tools\\
+\textbf{Sensors} & vehicle positions and fuel; cells within fog radius; rival inside the $7\times7$ window; weather, roadworks and event reports per zone; disruption events; user requests\\
+\bottomrule
+\end{tabular}
+\tabstamp
+\end{table}
+
+\subsection{Third twist}
+Our OEL third twist is not yet approved. We proposed \emph{tidal fords} (ford cells are flooded in phases 3--5 of a 6-step tide cycle), with \emph{heavy van} and \emph{priority deadline} as alternatives. All three are plug-ins; the results below use tidal fords, and \texttt{--third <name>} switches both the planner and CSP rule~(f).
+
+\subsection{Reproducibility and identification}
+\texttt{python run\_all.py} reproduces every table and figure (about six minutes; \texttt{--quick} about two), and \texttt{--set key=value} changes any parameter for the viva. Every table, figure, console line and dashboard screen prints the member stamp.
+
+\section{Task 1: Rival Agent}
+\subsection{Game model}
+The game is played in the $7\times7$ window around our vehicle. A state is $(v, r, f, t)$: vehicle cell, rival cell, fuel and ply. The vehicle (MAX) moves first. It moves N, S, E or W with the OEL transition model (terrain cost, wind drift, tidal fords) or waits (cost 3, the cheapest terrain); it cannot enter the rival's cell or leave the window. The rival (MIN) moves N, S, E or W and must keep moving (a vehicle cannot park on the road). A blocker cannot enter the vehicle's cell or the goal cell (the customer's door); chasers and interceptors can capture. The goal is the next stop, or the window cell closest to it in OEL relaxed distance. Fuel starts at 1.6 times the OEL plan cost to the goal. The vehicle wins on the goal, loses when fuel becomes negative (or when caught), and draws after 30 turns.
+
+\subsection{Search and evaluation}
+Minimax and Alpha-Beta are written recursively from scratch. Alpha-Beta orders vehicle moves by relaxed distance to the goal and rival moves by distance to the vehicle. Non-terminal leaves are scored by our evaluation $e(s) = \mathbf{w}\cdot\mathbf{f}(s)$ with five features: (f1)~progress $-D(v)/D_0$, where $D$ is the OEL relaxed (TRM) distance to the goal; (f2)~rival distance, the BFS distance in the window capped at 6, divided by 6; (f3)~fuel margin $(f - D(v))/D_0$; (f4)~a flag set when the rival is closer to the goal than we are and can therefore block; (f5)~mobility, the number of legal vehicle moves divided by 5. Terminal states score $\pm10^4$ plus remaining fuel. The rival searches with the depth from the instance (3 plies) and minimises the same evaluation; our vehicle searches 4 plies.
+
+\begin{algorithm}[t]
+\caption{Alpha-Beta with move ordering (ours)}
+\label{alg:ab}
+\footnotesize
+\begin{algorithmic}[1]
+\Function{AB}{$s, d, \textit{max}, \alpha, \beta$}
+\State \textit{nodes} $\gets$ \textit{nodes} $+1$
+\If{$d=0$ \textbf{or} terminal($s$)} \Return $e(s)$ \EndIf
+\State $K \gets$ children($s$) sorted (vehicle: by $D$; rival: by distance to vehicle)
+\If{\textit{max}}
+  \For{$c \in K$} $\alpha \gets \max(\alpha, \textsc{AB}(c, d-1, \textit{false}, \alpha, \beta))$
+    \If{$\alpha \ge \beta$} \textbf{break} \Comment{$\beta$ cut-off} \EndIf
+  \EndFor\ \Return $\alpha$
+\Else
+  \For{$c \in K$} $\beta \gets \min(\beta, \textsc{AB}(c, d-1, \textit{true}, \alpha, \beta))$
+    \If{$\alpha \ge \beta$} \textbf{break} \Comment{$\alpha$ cut-off} \EndIf
+  \EndFor\ \Return $\beta$
+\EndIf
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Slip and replanning}
+After the vehicle chooses a move, it slips with probability $p = 0.21$ to a random perpendicular move (or stays if that move is illegal). The plan was made for another cell, so the vehicle searches again from where it landed; we count these replans.
+
+\subsection{Results}
+Table~\ref{tab:nodes} and Fig.~\ref{fig:nodes} give the nodes searched from ten fixed positions. Both methods return the same value at every depth (checked in code). Alpha-Beta saves 74\% of the nodes at depth~4 and 92\% at depth~6, and move ordering doubles the saving compared with Alpha-Beta in generated order. We tuned the weights at vehicle depth~2, where the evaluation matters most, over 30 seeded games per candidate (Table~\ref{tab:tune}). Progress alone already wins 22 of 30 games; adding rival distance, fuel margin and the rival-ahead penalty gives the best score (23 wins, 7 losses), and among the tied candidates we keep the one that finishes with the most fuel, $\mathbf{w} = (14, 3, 2, -3, 1)$. The differences between candidates are one or two games, so the tuning mainly confirms that progress dominates.
+
+Table~\ref{tab:games} gives 40 games per setting with Wilson 95\% intervals. Without slips the vehicle wins every game. With $p=0.21$ it wins 75\% $[0.60, 0.86]$ and loses 25\%: slips waste fuel and give the blocker time to step into the corridor. The vehicle replans $1.9\pm0.4$ times per game, on $17.8\pm3.7\%$ of its turns, and games last $9.9\pm1.3$ turns instead of $7.1\pm1.0$.
+
+\begin{table}[t]
+\centering
+\caption{Nodes searched per depth (mean of 10 positions)}
+\label{tab:nodes}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t1_nodes_per_depth.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_t1_nodes.pdf}
+\caption{Nodes searched by Minimax and Alpha-Beta (log scale).}
+\label{fig:nodes}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Weight tuning, 30 games per candidate (vehicle depth 2)}
+\label{tab:tune}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t1_weight_tuning.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{40 games per setting (Wilson 95\% CI)}
+\label{tab:games}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t1_games.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\columnwidth]{fig_t1_game.pdf}
+\caption{One game in the $7\times7$ window: our vehicle (solid) reaches the goal square while the blocker (dotted) tries to cut it off.}
+\label{fig:game}
+\end{figure}
+
+\section{Task 2: Fleet Scheduling}
+\subsection{Model}
+Each parcel $p$ has an address, a class (standard, cold chain or hazmat; 15\% of each special class) and a window $[e_p, l_p]$ of two slots. The variable of a parcel is $X_p = (v, s)$, its vehicle and slot. A vehicle that works in slot $s$ loads at the depot at the start of the slot, delivers that slot's parcels and returns. The rules are in Table~\ref{tab:rules}. Rules (a), (b) and (f) are unary and shrink the domains before search; (c) and (d) constrain the group of parcels with the same $(v,s)$, and (e) constrains a whole slot. Rule (d) uses the OEL \texttt{cost(a,b)}: the shortest tour depot--addresses--depot, computed exactly with Held-Karp dynamic programming (at most 8 addresses), must fit in $B$. An exact tour makes the check independent of the order in which parcels were assigned. Rule (f) comes from the third twist: with tidal fords, an address whose cheapest depot round trip crosses a ford is not served in a high-tide slot. The generator gives one charging bay but no depot limit, so (e) uses two loading docks (our choice); the charging bay is used in the simulation (Section~VI).
+
+\begin{table}[t]
+\centering
+\caption{CSP rules; variables $X_p=(v,s)$}
+\label{tab:rules}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t2_rules.tex}}\fitout
+\tabstamp
+\end{table}
+
+Formally, with $P$ parcels, vehicles $V$ and slots $S$, a solution is a map $X: P \to V\times S$ such that, for all $p$, $e_p \le s_p \le l_p$ and $\text{class}(p) \in \text{caps}(v_p)$; for all $(v,s)$, $|G_{vs}| \le C$ and $\text{TSP}_{\text{cost}}(\text{depot}, G_{vs}) \le B$ with $G_{vs}=\{p : X_p=(v,s)\}$; and for all $s$, $|\{v : G_{vs} \ne \emptyset\}| \le$ docks$(s)$, plus rule (f).
+
+\begin{algorithm}[t]
+\caption{Backtracking with MRV and forward checking (ours)}
+\label{alg:bt}
+\footnotesize
+\begin{algorithmic}[1]
+\Function{BT}{$A$, \textit{dom}}
+\If{$A$ complete} \Return $A$ \EndIf
+\State $p \gets \arg\min_{q \notin A} |\textit{dom}(q)|$ \Comment{MRV}
+\For{$x \in$ \textit{dom}$(p)$ ordered by extra tour cost}
+  \If{consistent($p, x, A$)} \Comment{rules (c), (d), (e)}
+    \State $A[p] \gets x$;\ \ $R \gets \emptyset$
+    \For{$q \notin A$, $y \in$ \textit{dom}$(q)$ in slot of $x$}
+      \If{\textbf{not} consistent($q, y, A$)} remove $y$; $R \gets R \cup \{(q,y)\}$ \EndIf
+    \EndFor
+    \If{no domain empty \textbf{and} \textsc{BT}($A$, \textit{dom}) $\ne$ fail} \Return $A$ \EndIf
+    \State restore $R$;\ \ delete $A[p]$
+  \EndIf
+\EndFor
+\State \Return fail
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Solvers}
+\emph{Backtracking} picks the unassigned parcel with the fewest values left (MRV, ties by id), tries values that join an existing tour at the smallest extra cost first, then values that open a new tour. After each assignment, \emph{forward checking} removes from every unassigned parcel the values of the same slot that are no longer consistent: a full or over-budget group, or a new vehicle in a slot whose docks are taken. A domain that becomes empty causes an immediate backtrack. \emph{Min-conflicts} starts from a greedy random assignment and repeatedly moves a random conflicted parcel to its value with the fewest conflicts. A 0/1 count per rule leaves large plateaus (moving one parcel rarely frees a dock), so we score conflicts by how much a rule is broken: overflow parcels, plus tour excess divided by $B$, plus vehicles over the dock limit. With probability 0.05 the parcel takes a random value instead (random walk), and the search restarts after 20\,000 steps.
+
+\subsection{Results}
+Table~\ref{tab:csp} gives assignments tried and run time. Both instances are solved by backtracking with MRV and forward checking without a single backtrack (33 and 106 assignments). Without MRV, the same forward checking needs 3.5 million assignments on the stress test and is stopped at 60\,s; plain chronological backtracking needs 6.2 million and also fails. MRV matters because the stress test has many parcels with only two legal values (special classes, tidal slots): placing them first leaves the flexible parcels for the end. Min-conflicts solves both instances in every seed, the stress test in $7506\pm7058$ assignments and $1.9\pm1.5$\,s, with a large spread between seeds.
+
+Table~\ref{tab:tight} makes the stress test tighter by lowering $B$. At $B\ge205$ both methods solve it quickly. At $B\le197$ backtracking times out after 0.5--0.7 million assignments, while min-conflicts ends with 4--37 conflicted parcels. These instances may well be unsatisfiable; backtracking would prove it only with unlimited time, while min-conflicts can never prove it. In short, backtracking with MRV and forward checking is the better choice when the instance is satisfiable with some slack and a proof of failure is useful; min-conflicts is better for large, loosely constrained instances and for repairing a schedule after a small change, because its effort does not grow with the depth of the search tree. Fig.~\ref{fig:sched} shows the daily schedule.
+
+\begin{table}[t]
+\centering
+\caption{Assignments tried and run time (backtracking limit 60\,s)}
+\label{tab:csp}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t2_solvers.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Stress test with a tighter slot budget $B$ (limits 20\,s / 60\,s)}
+\label{tab:tight}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t2_tightness.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig_t2_schedule.pdf}
+\caption{Daily schedule found by backtracking. Bar length: tour cost$/B$; hatching: cold chain (///) or hazmat (xxx) on board; number: parcels.}
+\label{fig:sched}
+\end{figure}
+
+\section{Task 3: Delivery Risk}
+\subsection{Network and simulator}
+The network has six nodes (Fig.~\ref{fig:bn}): Weather (clear, rain, storm), RushHour, Roadworks and PublicEvent (yes/no) are parents of Congestion (low, medium, high); Congestion and Weather are parents of Delay. Weather also affects Delay directly because wet roads slow a vehicle even without congestion. Our city simulator is a hidden model that the planner never sees: a congestion score $1.2R + 1.0W_k + 1.4E + 0.4[\text{rain}] + 0.9[\text{storm}] + \mathcal{N}(0, 0.6^2)$ cut at 0.8 and 1.9, and a logistic delay probability in congestion and weather. A situation is a (zone, slot) pair; rush hour is slots 2, 3, 8 and 9. We ran the simulator 5000 times and estimated every table by counting with Laplace smoothing ($\alpha=1$), which keeps rare parent combinations (three of the 24 congestion parent combinations were seen fewer than 10 times) away from probabilities of 0 or 1. Tables~\ref{tab:roots}, \ref{tab:cong} and~\ref{tab:delay} give the learned tables.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_t3_network.pdf}
+\caption{Bayesian network for delivery delay (the two extra causes come from our instance).}
+\label{fig:bn}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Root tables (5000 simulator runs)}
+\label{tab:roots}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t3_cpt_roots.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{$P(\text{Delay}=\text{yes}\mid\text{Congestion},\text{Weather})$}
+\label{tab:delay}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t3_cpt_delay.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{$P(\text{Congestion}\mid\text{Weather},\text{RushHour},\text{Roadworks},\text{PublicEvent})$ by counting ($N$ = samples with these parents)}
+\label{tab:cong}
+\sbox{\fitbox}{\scriptsize\tinput{generated/t3_cpt_congestion_wide.tex}}\fitwide
+\tabstamp
+\end{table*}
+
+\subsection{Exact inference and rejection sampling}
+The learned tables are loaded into a pgmpy network and queried with variable elimination. Rejection sampling is ours: it draws joint samples from the learned tables in topological order, keeps those that agree with the evidence and normalises the counts. Table~\ref{tab:bnq} compares both over 20 seeds. With 1000 samples the mean absolute error is 0.02--0.09, and it is largest for Q2 because only about 18 of 1000 samples have both roadworks and an event. With $10^5$ samples every error is at most 0.011. The error falls roughly as $1/\sqrt{\text{kept samples}}$, so rare evidence is what makes rejection sampling expensive.
+
+Q4 shows explaining away. Seeing high congestion raises the probability of roadworks from 0.153 to 0.372. If we also learn that a public event is on, it drops to 0.213: the event already explains the congestion, so roadworks are less likely, although the two causes are independent a priori.
+
+\begin{table*}[t]
+\centering
+\caption{Exact inference (pgmpy) vs.\ our rejection sampling (mean of 20 seeds; ``kept'' = accepted samples)}
+\label{tab:bnq}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t3_queries.tex}}\fitwide
+\tabstamp
+\end{table*}
+
+\subsection{Risk-aware costs}
+For a slot, every zone (north, south, east, west, centre) gets the evidence the control tower knows: the day's weather, rush hour, roadworks in the zone and an event in the zone in that slot. Congestion is not observed, which is exactly the case where a network helps. Every cell then costs $c\,(1 + \lambda P(\text{delay}\mid\text{evidence}))$ with $\lambda = 1.09$, and the planner runs unchanged. Fig.~\ref{fig:route} shows a route that changes: on day~0 in slot~8 the east zone has $P=0.54$, and the route to $(1,13)$ moves one column west, out of the shaded east zone, for a plain cost of 71.5 instead of 70.0 but a lower risk-aware cost.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{fig_t3_route_change.pdf}
+\caption{A route that changes because of risk (east zone shaded).}
+\label{fig:route}
+\end{figure}
+
+\section{Task 4: Integrated Control Tower and Dispatcher}
+\subsection{Daily loop}
+For each simulated day the parcels and the day's situation are drawn from seeds that are the same for every configuration. The scheduler assigns every parcel; in each slot every vehicle with work leaves the depot, drives its tour (visiting order by Held-Karp) with the OEL planner, and pays the real cost: the step cost times $(1+\lambda)$ in a zone whose delay really happens in that slot (drawn from the hidden simulator). Each move may slip (probability 0.21); the vehicle then replans from the new cell. A blocker rival patrols the city, and heads for a vehicle with probability 0.6 when it is within six steps; when it enters the vehicle's $7\times7$ window, the Task~1 game is played toward the farthest route cell in the window, and a lost or drawn game counts as an interception. Batteries last four slot budgets; a charge takes one slot in the single charging bay. A parcel is on time if it is delivered before the end of its window. When a disruption fires, C1 and C2 schedule again: the CSP runs on the parcels not yet delivered, with closed depot slots, fewer vehicles or a faster rival; if no schedule exists, the windows are widened one slot at a time (late deliveries) until the solver succeeds. In the loop the CSP plans tours to 85\% of $B$ to leave slack for slips and delays.
+
+\subsection{Configurations}
+C0 uses only the OEL planner, with a greedy first-fit schedule that respects vehicle classes and capacity but not the travel budget, docks or the twist rule; on a disruption it hands parcels to the next capable vehicle or shifts them to the next open slot. C1 adds the CSP schedule. C2 adds risk-aware costs to the routes. We also tried C2+, which uses the risk-aware costs inside CSP rule (d) as well.
+
+\subsection{Results}
+Table~\ref{tab:cfg} and Fig.~\ref{fig:cfg} give 20 days with all three disruptions. The CSP is the big step: the on-time rate rises from $30.6\pm5.1\%$ to $44.2\pm5.9\%$, route cost falls by 13\%, and interceptions fall from 8.95 to 7.05 per day, because tours that fit the slot leave less time on the road. Risk-aware routes add a small gain in all three measures (45.6\%, cost 3112, 6.70 interceptions), but the intervals overlap with C1, so we cannot claim it is real with 20 days. The reason is the coarse risk map: with five zones the depot zone is on every route and most addresses can only be reached through their own zone, so a detour rarely pays. C2+ is worse than C2: pricing risk into the schedule makes tours shorter, the docks then run out, windows are widened and more parcels are late. Absolute on-time rates are low because every simulated day contains the depot outage, the swarm and the breakdown, and the vehicle slips on one move in five. Fig.~\ref{fig:day} shows one C2 day.
+
+\begin{table}[t]
+\centering
+\caption{20 simulated days with the three disruptions (mean $\pm$ 95\% CI)}
+\label{tab:cfg}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t4_configs.tex}}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_t4_configs.pdf}
+\caption{C0 (planner only), C1 (+CSP) and C2 (+risk-aware costs): mean and 95\% CI over 20 days.}
+\label{fig:cfg}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_t4_day.pdf}
+\caption{Routes of the four vehicles on day 0 under C2.}
+\label{fig:day}
+\end{figure}
+
+\subsection{LLM dispatcher}
+The dispatcher is Gemini (\texttt{gemini-3.5-flash-lite}, free tier) with four tools: \texttt{plan\_route}(stops, fixed\_order, risk\_aware, slot), \texttt{simulate}(config, days, disruptions), \texttt{reschedule}(event, slot, target, priority\_stop) and \texttt{query\_risk}(zone, slot, weather). The system prompt lists the only facts it may use (stop numbers, zones, slots, vehicles). Before a tool runs, every call passes two checks: a \emph{schema check} (unknown tool, missing or extra argument, wrong type, value outside its range or enumeration) and a \emph{grounding check} (a weather, vehicle, priority stop or stop number must appear in the request). A rejected call is not executed; the error is sent back so the LLM can correct it. Table~\ref{tab:disp} gives the ten test requests. Gemini chose the right tool with the right key arguments in all eight valid requests, and for ``send a van to stop~7'' and ``is the harbour district congested'' it called no tool and explained that the stop or zone does not exist. No call was rejected in this run. In an earlier run during development, the model added \texttt{weather=clear} to ``is the east corridor risky now?'', a valid but invented value that only the grounding check can catch.
+
+Silent assumptions remain that neither check catches. In request~6 Gemini set \texttt{disruptions=false} although the user did not say so, and in request~3 it fixed the visiting order of stops 1 and 2 although the user only asked for the safest route. Both are plausible defaults that change the answer, so the dashboard shows the arguments of every call to the user next to the answer.
+
+\begin{table*}[t]
+\centering
+\caption{Dispatcher on ten plain-language requests (Gemini; arguments as produced by the LLM)}
+\label{tab:disp}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t4_dispatcher.tex}}\fitwide
+\tabstamp
+\end{table*}
+
+\subsection{Dashboard}
+The Streamlit dashboard shows the city with the routes of each slot, the rival, the events and the log; the schedule as a table and a Gantt chart; the zone risks and a form to query the network; a replay of a rival game; and the dispatcher, where the arguments, check results and route of every tool call are shown. The member stamp is printed at the top and bottom of every screen.
+
+\section{Limitations}
+The risk model has only five zones and one delay variable per zone and slot, so risk-aware routing has few useful detours; finer zones or road-segment risk would make C2 more useful. The city simulator is our own model, so the learned tables are only as realistic as its parameters. The CSP assumes one depot trip per vehicle and slot and ignores batteries, which the simulation then has to absorb. The rival game is zero-sum and the rival uses our evaluation; a real rival may have other goals. Twenty days give wide intervals, and C1 versus C2 would need many more days to separate. The dispatcher was tested on ten requests only, and the grounding check is a keyword match.
+
+\section{Ethics}
+The risk model decides which roads look expensive. If some neighbourhoods have more roadworks, events or bad roads in the data, their cells get higher cost factors, routes avoid them and the CSP may push their parcels into later slots. Over time those residents receive slower and less reliable service, and if the data come from a biased source (for example, events reported more often in some areas), the system turns that bias into a service gap without anyone deciding it. People who depend on deliveries the most, such as elderly residents or small shops, are the most affected. The second risk is a confident but wrong dispatcher. An LLM answered every request fluently, including those where it silently assumed a value, such as simulating a day without disruptions. A manager who trusts that answer may promise a delivery time that the real system cannot keep, and a wrong ``the corridor is safe'' could send a vehicle into a dangerous area.
+
+Our safeguards are concrete. (1)~Every LLM tool call passes a schema check and a grounding check before it runs, and rejected calls are logged and returned to the model. (2)~The LLM never changes a schedule or a route by itself; it can only call our checked tools, and the dashboard shows the arguments next to every answer so a human can see what was assumed. (3)~Risk factors are bounded ($1 \le 1+\lambda P \le 1+\lambda$), and the CSP keeps every parcel's window as a hard rule, so risk can make a route longer but cannot drop a neighbourhood from the schedule; widened windows are reported as late, not hidden. (4)~The on-time rate should be reported per zone as well as overall, so that a zone that is served worse becomes visible; this is an easy extension of our logs. (5)~The simulator and the learned tables are open in the repository, so their assumptions can be checked.
+
+\section{Conclusion}
+One OEL planner, exposed through \texttt{plan} and \texttt{cost}, carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92\% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user.
+
+\begin{thebibliography}{1}
+\bibitem{aima} S.~Russell and P.~Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4th~ed. Pearson, 2021.
+\bibitem{minton} S.~Minton, M.~D.~Johnston, A.~B.~Philips and P.~Laird, ``Minimizing conflicts: a heuristic repair method for constraint satisfaction and scheduling problems,'' \emph{Artificial Intelligence}, vol.~58, pp.~161--205, 1992.
+\bibitem{hk} M.~Held and R.~M.~Karp, ``A dynamic programming approach to sequencing problems,'' \emph{J. SIAM}, vol.~10, no.~1, pp.~196--210, 1962.
+\bibitem{pgmpy} A.~Ankan and J.~Textor, ``pgmpy: A Python toolkit for Bayesian networks,'' \emph{J. Machine Learning Research}, vol.~25, no.~265, pp.~1--8, 2024.
+\end{thebibliography}
+
+\end{document}

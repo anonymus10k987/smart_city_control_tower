@@ -105,14 +105,14 @@ with tabs[0]:
         st.pyplot(stamped(fig, ctx))
     with right:
         st.subheader("Events")
-        st.dataframe(pd.DataFrame(trace["events"]), hide_index=True, use_container_width=True)
+        st.dataframe(pd.DataFrame(trace["events"]), hide_index=True, width='stretch')
         st.subheader("Log")
         st.text("\n".join(daylog[-40:]))
 
 # ------------------------------------------------------------------ Schedule
 with tabs[1]:
     sched = pd.DataFrame(trace["schedule"])
-    st.dataframe(sched, hide_index=True, use_container_width=True)
+    st.dataframe(sched, hide_index=True, width='stretch')
     fig, ax = plt.subplots(figsize=(7, 2.4))
     for p in trace["paths"]:
         ax.barh(p["vehicle"], p["end"] - p["start"], left=p["start"], height=0.6, color="white", edgecolor="black")

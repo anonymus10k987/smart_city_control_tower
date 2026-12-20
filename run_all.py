@@ -55,7 +55,7 @@ def main():
         exp_system.run(ctx, rm, args.quick, provider=args.provider)
     log(f"\nDone in {time.time() - t0:.1f} s")
     log(ctx.stamp)
-    flush_log(ctx.stamp)
+    flush_log(ctx.stamp, suffix=f"_{only}" if only else "")
 
 
 if __name__ == "__main__":

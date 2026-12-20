@@ -2,13 +2,13 @@
 \toprule
 \textbf{instance} & \textbf{method} & \textbf{assignments} & \textbf{backtracks} & \textbf{runtime (s)} & \textbf{result} \\
 \midrule
-daily (33) & BT + MRV + FC & 33 & 0 & 0.64 & solved \\
+daily (33) & BT + MRV + FC & 33 & 0 & 0.57 & solved \\
 daily (33) & BT + FC (no MRV) & 33 & 0 & 0.07 & solved \\
-daily (33) & BT plain & 33 & 0 & 0.20 & solved \\
-daily (33) & min-conflicts (3 seeds) & 33 $\pm$ 1 & - & 0.03 $\pm$ 0.07 & solved 3/3 \\
-stress (106) & BT + MRV + FC & 106 & 0 & 3.50 & solved \\
-stress (106) & BT + FC (no MRV) & 1298141 & 527356 & 20.00 & time\_limit \\
-stress (106) & BT plain & 2478317 & 2478258 & 20.00 & time\_limit \\
-stress (106) & min-conflicts (3 seeds) & 7566 $\pm$ 19028 & - & 1.69 $\pm$ 3.14 & solved 3/3 \\
+daily (33) & BT plain & 33 & 0 & 0.16 & solved \\
+daily (33) & min-conflicts (5 seeds) & 33 $\pm$ 1 & - & 0.03 $\pm$ 0.03 & solved 5/5 \\
+stress (106) & BT + MRV + FC & 106 & 0 & 3.17 & solved \\
+stress (106) & BT + FC (no MRV) & 3538274 & 1543212 & 60.00 & time\_limit \\
+stress (106) & BT plain & 6205059 & 6205000 & 60.00 & time\_limit \\
+stress (106) & min-conflicts (5 seeds) & 7506 $\pm$ 7058 & - & 1.85 $\pm$ 1.50 & solved 5/5 \\
 \bottomrule
 \end{tabular}

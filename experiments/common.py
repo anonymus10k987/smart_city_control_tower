@@ -21,8 +21,8 @@ def log(msg=""):
     _LOG.append(str(msg))
 
 
-def flush_log(stamp):
-    with open(os.path.join(OUT, "console_log.txt"), "w") as f:
+def flush_log(stamp, suffix=""):
+    with open(os.path.join(OUT, f"console_log{suffix}.txt"), "w") as f:
         f.write(stamp + "\n" + "\n".join(_LOG) + "\n" + stamp + "\n")
 
 

@@ -4,7 +4,27 @@ import pandas as pd
 
 from controltower.risk import QUERIES, RiskModel, resolve_query
 from deliveryagent.viz import draw_grid, terrain_legend
-from experiments.common import log, plt, save_fig, save_table
+import os
+
+from experiments.common import GEN, log, plt, save_fig, save_table
+
+
+def wide_table(df, path):
+    """The 24-row congestion table as two 12-row blocks side by side (LaTeX)."""
+    half = (len(df) + 1) // 2
+    cols = list(df.columns)
+    head = " & ".join(r"\textbf{" + c + "}" for c in cols)
+    lines = [r"\begin{tabular}{" + "lcccrrrr" + "|" + "lcccrrrr" + "}", r"\toprule", head + " & " + head + r" \\",
+             r"\midrule"]
+    def cells(r):
+        return [str(r[c]) if not isinstance(r[c], float) else f"{r[c]:.2f}" for c in cols]
+    for i in range(half):
+        a = cells(df.iloc[i])
+        b = cells(df.iloc[half + i]) if half + i < len(df) else [""] * len(cols)
+        lines.append(" & ".join(a + b) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    with open(path, "w") as f:
+        f.write("\n".join(lines).replace("_", r"\_") + "\n")
 
 
 def draw_graph(rm, stamp):
@@ -50,6 +70,7 @@ def run(ctx, quick=False):
                                  rm.c2[:9]: "ny"[b], "N": int(n[w, r, a, b]),
                                  "low": p[0], "medium": p[1], "high": p[2]})
     df = pd.DataFrame(rows)
+    wide_table(df, os.path.join(GEN, "t3_cpt_congestion_wide.tex"))
     save_table(df, "t3_cpt_congestion", "P(Congestion | Weather, RushHour, causes) by counting (N = samples)",
                stamp, floatfmt=".2f")
     rows = []

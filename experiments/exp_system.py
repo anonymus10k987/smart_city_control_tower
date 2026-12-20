@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from controltower.dispatcher import TEST_REQUESTS, Dispatcher, score_call
-from controltower.sim import CONFIGS, DaySim
+from controltower.sim import CONFIGS, EXTRA_CONFIGS, DaySim
 from deliveryagent.stats import mean_ci
 from deliveryagent.viz import draw_grid
 from experiments.common import OUT, log, plt, pm, save_fig, save_table
@@ -17,7 +17,7 @@ def run(ctx, rm, quick=False, provider=None):
     log("\n=== Task 4: integrated control tower ===")
     n_days = 4 if quick else ctx.pc["sim"]["n_days"]
     allres = []
-    for cfg in CONFIGS:
+    for cfg in CONFIGS + EXTRA_CONFIGS:
         for d in range(n_days):
             r = DaySim(ctx, rm, cfg, d, record=False).run()
             allres.append(r)
@@ -25,7 +25,7 @@ def run(ctx, rm, quick=False, provider=None):
     df = pd.DataFrame(allres)
     df.to_csv(os.path.join(OUT, "tables", "t4_days_raw.csv"), index=False)
     rows = []
-    for cfg in CONFIGS:
+    for cfg in CONFIGS + EXTRA_CONFIGS:
         sub = df[df["config"] == cfg]
         row = {"config": cfg}
         for col, name, dg in (("on_time_rate", "on-time rate (%)", 1), ("route_cost", "route cost", 0),
@@ -52,27 +52,7 @@ def run(ctx, rm, quick=False, provider=None):
     fig.tight_layout()
     save_fig(fig, "fig_t4_configs", stamp, y=-0.03)
 
-    # ---- one recorded day (C2) for the figure and the dashboard
-    S = DaySim(ctx, rm, "C2", 0, record=True)
-    S.run()
-    fig, ax = plt.subplots(figsize=(3.4, 3.4))
-    draw_grid(ax, ctx.grid, ctx.depot, [], ctx.inst.terrain_cost, show_ids=False)
-    styles = ["-", "--", ":", "-."]
-    for v in range(ctx.ext["fleet_size"]):
-        cells = [c for p in S.trace["paths"] if p["vehicle"] == v for c in p["cells"]]
-        if cells:
-            ax.plot([c for _, c in cells], [r for r, _ in cells], color="black", ls=styles[v % 4], lw=0.9,
-                    alpha=0.8, label=f"vehicle {v}")
-    rv = [c for _, c in S.trace["rival"]][::5]
-    if rv:
-        ax.plot([c for _, c in rv], [r for r, _ in rv], "x", color="#555555", ms=2.5, label="rival (sampled)")
-    for a in ctx.addresses:
-        ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3)
-    ax.set_title(f"Day 0, C2: on-time {S.result['on_time_rate'] * 100:.0f}%, {S.result['interceptions']} interceptions")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.36), ncol=3, frameon=False, fontsize=6.5)
-    save_fig(fig, "fig_t4_day", stamp, y=-0.12)
-    with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
-        f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")
+    day_figure(ctx, rm, stamp)
 
     # ---- dispatcher
     D = Dispatcher(ctx, rm, provider=provider)
@@ -90,8 +70,42 @@ def run(ctx, rm, quick=False, provider=None):
         logs.append({k: v for k, v in lg.items()})
     df = pd.DataFrame(rows)
     save_table(df, "t4_dispatcher", f"Dispatcher on 10 plain-language requests (provider: {D.provider})", stamp,
-               colfmt="rp{2.6cm}llp{2.2cm}lp{1.2cm}")
+               colfmt="rp{3.6cm}llp{4.6cm}lp{2.2cm}")
     with open(os.path.join(OUT, f"dispatcher_log_{D.provider}.json"), "w") as f:
         json.dump({"stamp": stamp, "provider": D.provider,
                    "runs": [{k: v for k, v in l.items()} for l in logs]}, f, indent=1, default=str)
     return df
+
+
+def day_figure(ctx, rm, stamp):
+    """One recorded day (C2) for the figure; each tour drawn on its own."""
+    S = DaySim(ctx, rm, "C2", 0, record=True)
+    S.run()
+    fig, ax = plt.subplots(figsize=(3.4, 3.4))
+    draw_grid(ax, ctx.grid, ctx.depot, [], ctx.inst.terrain_cost, show_ids=False)
+    styles = ["-", "--", ":", "-."]
+    seen = set()
+    for p in S.trace["paths"]:
+        v = p["vehicle"]
+        cells = p["cells"]
+        segs, cur = [], [cells[0]]
+        for c0, c1 in zip(cells[:-1], cells[1:]):
+            if abs(c0[0] - c1[0]) + abs(c0[1] - c1[1]) > 1:   # not a single step (rival game end, drift): new segment
+                segs.append(cur)
+                cur = []
+            cur.append(c1)
+        segs.append(cur)
+        for k, sg in enumerate(segs):
+            ax.plot([c for _, c in sg], [r for r, _ in sg], color="black", ls=styles[v % 4], lw=0.9, alpha=0.8,
+                    label=f"vehicle {v}" if v not in seen else None)
+            seen.add(v)
+    rv = [c for _, c in S.trace["rival"]][::5]
+    if rv:
+        ax.plot([c for _, c in rv], [r for r, _ in rv], "x", color="#555555", ms=2.5, label="rival (sampled)")
+    for a in ctx.addresses:
+        ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3)
+    ax.set_title(f"Day 0, C2: on-time {S.result['on_time_rate'] * 100:.0f}%, {S.result['interceptions']} interceptions")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, frameon=False, fontsize=6.5)
+    save_fig(fig, "fig_t4_day", stamp, y=-0.13)
+    with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
+        f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")
