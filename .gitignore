@@ -11,3 +11,7 @@ report/*.out
 report/word/
 report/main.tex
 report/*.pdf.tmp
+report/main_2col.*
+report/*.aux
+report/*.log
+report/*.out
