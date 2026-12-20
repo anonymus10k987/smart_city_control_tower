@@ -165,15 +165,19 @@ with tabs[3]:
     st.write(f"Outcome: **{o['outcome']}** in {o['turns']} turns · slips {o['slips']} · replans {o['replans']} · "
              f"nodes searched {o['vehicle_nodes'] + o['rival_nodes']} · weights {G.weights}")
     nturn = len(o["moves"])
-    k = st.slider("show up to turn", 0, nturn, nturn)
+    k = st.slider("turn", 0, nturn, nturn)
     from experiments import maps
-    fig, ax = plt.subplots(figsize=(4, 4.3))
-    maps.draw_game(ax, G, o, upto=k)
+    fig, ax = plt.subplots(figsize=(3.6, 3.8))
+    maps.game_strip([ax], G, o, only=k)
+    ax.tick_params(labelsize=8)
+    ax.set_xticks(range(G.w)); ax.set_yticks(range(G.w))
+    ax.set_xticklabels(range(G.c0, G.c0 + G.w)); ax.set_yticklabels(range(G.r0, G.r0 + G.w))
+    ax.title.set_fontsize(9)
     gcol, tcol = st.columns([1, 1])
     with gcol:
         st.pyplot(stamped(fig, ctx))
     with tcol:
-        st.markdown("**Turns so far** (black = our vehicle, grey = rival; square box = slip)")
+        st.markdown("**Turns so far** (map: black dot = our vehicle, grey ring = rival, square = goal, dashed arrow = slip)")
         tr = o["trace"]
         rows = [{"turn": 0, "vehicle planned": "-", "vehicle did": "start", "slip": "",
                  "vehicle at": str(tr[0][0]), "rival at": str(tr[0][1])}]

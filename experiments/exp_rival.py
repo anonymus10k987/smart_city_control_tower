@@ -123,21 +123,27 @@ def run(ctx, quick=False):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     from experiments import maps
-    fig, ax = plt.subplots(figsize=(3.4, 3.9))
-    vpos, rpos, slipped = maps.draw_game(ax, G, o)
+    nfr = len(o["moves"]) + 1
+    ncol = 4 if nfr <= 8 else 5
+    nrow = -(-nfr // ncol)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(1.62 * ncol, 1.72 * nrow + 0.35))
+    maps.game_strip(list(np.ravel(axes)), G, o)
     from matplotlib.lines import Line2D
-    handles = [Line2D([], [], ls="", marker="o", mfc="black", mec="black", ms=6, label="our vehicle after turn t"),
-               Line2D([], [], ls="", marker="o", mfc="white", mec="#7a7a7a", ms=6, label=f"rival ({G.rival_type}) after turn t"),
-               Line2D([], [], ls="", marker="s", mfc="black", mec="black", ms=5.5, label="turn with a slip"),
-               Line2D([], [], color="black", lw=1.2, ls="--", label="slipped move"),
-               Line2D([], [], ls="", marker="s", mfc="none", mec="black", ms=8, mew=1.4, label="goal (customer)"),
+    handles = [Line2D([], [], ls="", marker="o", mfc="black", mec="black", ms=6, label="our vehicle"),
+               Line2D([], [], ls="", marker="o", mfc="white", mec="#555555", ms=6, mew=1.3, label=f"rival ({G.rival_type})"),
+               Line2D([], [], ls="", marker="s", mfc="none", mec="black", ms=7, mew=1.3, label="goal (customer)"),
+               Line2D([], [], color="black", lw=1.2, label="vehicle move"),
+               Line2D([], [], color="black", lw=1.2, ls=(0, (3, 2)), label="slipped move"),
+               Line2D([], [], color="#808080", lw=1.1, label="rival move"),
                maps.terrain_handles()[-1]]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False,
-              fontsize=6.3, columnspacing=1.0, handlelength=1.8)
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.01), ncol=7, frameon=False,
+               fontsize=6.3, handlelength=1.6, columnspacing=1.0)
+    fig.suptitle(f"One game in the {G.w}x{G.w} window (rows {G.r0}-{G.r0 + G.w - 1}, columns {G.c0}-{G.c0 + G.w - 1}): "
+                 f"{o['outcome']} in {o['turns']} turns with {o['slips']} slips", fontsize=7.8, y=0.995)
+    fig.subplots_adjust(left=0.035, right=0.995, top=0.9, bottom=0.1, wspace=0.12, hspace=0.32)
     story = []
     for m in o["moves"]:
         story.append(f"t{m['turn']}: planned {m['planned'][0]}, did {m['done'][0]}" + (" (slip)" if m["slipped"] else ""))
     log("game figure: " + "; ".join(story))
-    log(f"game figure: vehicle {vpos} rival {rpos}")
     save_fig(fig, "fig_t1_game", stamp)
     return {"weights": weights}

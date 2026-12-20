@@ -170,3 +170,50 @@ def draw_game(ax, G, o, upto=None):
     else:
         ax.set_title(f"{G.w}x{G.w} window: after turn {upto} of {o['turns']} ({len(slipped)} slips so far)", fontsize=8)
     return vpos, rpos, slipped
+
+
+def game_strip(fig_or_axes, G, o, only=None):
+    """The rival game as a strip of small maps, one per turn: where both agents are after the turn,
+    the move each just made (arrow), and what the vehicle planned vs did."""
+    axes = fig_or_axes
+    sub = G.ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
+    tr = o["trace"]
+    goal = (G.goal[0] - G.r0, G.goal[1] - G.c0)
+    rel = lambda p: (p[0] - G.r0, p[1] - G.c0)
+    frames = [(0, rel(tr[0][0]), rel(tr[0][1]), None, None)]
+    for m in o["moves"]:
+        t = m["turn"]
+        v_before = rel(tr[2 * t - 2][0])
+        v_after = rel(tr[2 * t - 1][0])
+        r_before = rel(tr[2 * t - 1][1])
+        r_after = rel(tr[2 * t][1]) if 2 * t < len(tr) else r_before
+        frames.append((t, v_after, r_after, (v_before, v_after, m), (r_before, r_after)))
+    if only is not None:
+        frames = frames[only:only + 1]
+    names = {"N": "north", "S": "south", "E": "east", "W": "west", "wait": "wait"}
+    for ax, (t, vp, rp, vmove, rmove) in zip(axes, frames):
+        base_map(ax, sub, row0=G.r0, col0=G.c0, tick_step=2)
+        ax.tick_params(labelsize=5.5, length=1.5, pad=1)
+        ax.plot(goal[1], goal[0], "s", mfc="none", mec="black", ms=9, mew=1.4, zorder=3)
+        if vmove:
+            a_, b_, m = vmove
+            if a_ != b_:
+                ax.annotate("", xy=(b_[1], b_[0]), xytext=(a_[1], a_[0]),
+                            arrowprops=dict(arrowstyle="-|>", color="black", lw=1.3, mutation_scale=8,
+                                            linestyle=(0, (2, 1.2)) if m["slipped"] else "-", shrinkA=0, shrinkB=5), zorder=5)
+            ra, rb = rmove
+            if ra != rb:
+                ax.annotate("", xy=(rb[1], rb[0]), xytext=(ra[1], ra[0]),
+                            arrowprops=dict(arrowstyle="-|>", color="#808080", lw=1.1, mutation_scale=7,
+                                            shrinkA=0, shrinkB=5), zorder=4)
+            if m["slipped"]:
+                title = f"Turn {t}: planned {names[m['planned'][0]]}, slipped " + ("and stayed" if m["done"][0] == "wait" else names[m["done"][0]])
+            else:
+                title = f"Turn {t}: vehicle {names[m['done'][0]]}"
+        else:
+            title = "Start"
+        ax.plot(rp[1], rp[0], "o", mfc="white", mec="#555555", ms=7, mew=1.3, zorder=6)
+        ax.plot(vp[1], vp[0], "o", mfc="black", mec="black", ms=7, zorder=7)
+        ax.set_title(title, fontsize=6.3, pad=2.5, fontweight="bold" if vmove and vmove[2]["slipped"] else "normal")
+    for ax in axes[len(frames):]:
+        ax.axis("off")
