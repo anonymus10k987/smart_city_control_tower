@@ -307,13 +307,13 @@ for (const b of blocks) {
       ], { alignment: AlignmentType.JUSTIFIED, spacing: { before: 0, after: 200 } }));
       break;
     case "h1":
-      body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, smallCaps: true })], {
+      body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, smallCaps: true, bold: true })], {
         alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120 }, keepNext: true, keepLines: true,
         pageBreakBefore: !!b.newpage,
       }));
       break;
     case "h2":
-      body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, italics: true })], {
+      body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, italics: true, bold: true })], {
         spacing: { before: 120, after: 60 }, keepNext: true, keepLines: true,
       }));
       break;
