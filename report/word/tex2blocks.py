@@ -350,7 +350,8 @@ ALGS = {
 }
 
 # split body into tokens: environments and paragraphs
-pat = re.compile(r"\\section\{|\\subsection\{|\\begin\{(table|figure|algorithm|itemize)\}")
+pat = re.compile(r"\\appendix|\\section\{|\\subsection\{|\\begin\{(table|figure|algorithm|itemize)\}")
+appendix = None
 pos = 0
 pending = ""
 
@@ -369,11 +370,19 @@ while True:
         break
     emit_text(body[pos:m.start()])
     tok = m.group(0)
+    if tok == "\\appendix":
+        appendix = 0
+        pos = m.end()
+        continue
     if tok.startswith("\\section"):
         name, pos = brace(body, m.end() - 1)
-        sec += 1
         sub = 0
-        blocks.append({"type": "h1", "text": f"{ROMAN[sec - 1]}. {name}"})
+        if appendix is not None:
+            appendix += 1
+            blocks.append({"type": "h1", "text": f"Appendix {chr(64 + appendix)}: {name}", "appendix": True, "newpage": appendix > 1})
+        else:
+            sec += 1
+            blocks.append({"type": "h1", "text": f"{ROMAN[sec - 1]}. {name}"})
         continue
     if tok.startswith("\\subsection"):
         name, pos = brace(body, m.end() - 1)
@@ -400,11 +409,32 @@ while True:
         else:
             blocks.append(table_block(chunk))
 
+# code screenshots sit beside the paragraph that refers to them, so they cost little space
+k = 0
+while k < len(blocks):
+    b = blocks[k]
+    if b["type"] == "figure" and len(b["items"]) == 1 and "code_" in b["items"][0]["path"]:
+        ref = "Fig.\u00a0" + b["items"][0]["num"]
+        hit = None
+        for d in list(range(1, 5)) + [-1, -2, -3]:
+            j = k + d
+            if 0 <= j < len(blocks) and blocks[j]["type"] == "p" and ref in "".join(r["t"] for r in blocks[j]["runs"]):
+                hit = j
+                break
+        if hit is not None:
+            par = blocks[hit]
+            new = {"type": "codefig", "item": b["items"][0], "left": [par]}
+            blocks[hit] = new
+            del blocks[k]
+            continue
+    k += 1
+
 refs = []
 for mm in re.finditer(r"\\bibitem\{[^}]*\}(.*?)(?=\\bibitem|\\end\{thebibliography\})", doc, re.S):
     refs.append(text_runs(clean_par(mm.group(1))))
-blocks.append({"type": "h1", "text": "References", "nonum": True})
-blocks.append({"type": "refs", "items": refs})
+# references close the paper body; the appendices follow on a new page
+at = next((k for k, b in enumerate(blocks) if b.get("appendix")), len(blocks))
+blocks[at:at] = [{"type": "h1", "text": "References", "nonum": True}, {"type": "refs", "items": refs}]
 
 with open(os.path.join(HERE, "blocks.json"), "w") as f:
     json.dump(blocks, f, ensure_ascii=False, indent=1)

@@ -171,7 +171,13 @@ with tabs[3]:
     ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-o", ms=3)
     ax.plot([c for _, c in rt], [r_ for r_, _ in rt], "k:x", ms=4)
     ax.plot(rt[-1][1], rt[-1][0], "X", color="black", ms=10)
-    st.pyplot(stamped(fig, ctx))
+    gcol, tcol = st.columns([1, 1])
+    with gcol:
+        st.pyplot(stamped(fig, ctx))
+    with tcol:
+        st.markdown("**Moves so far**")
+        st.dataframe(pd.DataFrame([{"turn": t, "vehicle": str(s[0]), "rival": str(s[1])}
+                                   for t, s in enumerate(o["trace"][:k + 1])]), hide_index=True)
 
 # ------------------------------------------------------------------ Dispatcher
 with tabs[4]:
@@ -184,21 +190,25 @@ with tabs[4]:
             lg = D.ask(req)
         except Exception as e:
             lg = {"calls": [], "answer": "", "error": f"{type(e).__name__}: {e}"}
+        if lg.get("answer"):
+            st.info(lg["answer"])
         for c in lg["calls"]:
             st.write(f"**{c['tool']}** {json.dumps(c['args'])}")
             if c["errors"]:
                 st.error("Rejected by the argument check: " + "; ".join(c["errors"]))
-            else:
-                st.json(c["result"])
+                continue
+            st.success("Schema check and grounding check passed")
             full = c.get("full_result") or {}
+            jcol, mcol = st.columns([1, 1])
+            with jcol:
+                st.json(c["result"], expanded=1)
             if isinstance(full, dict) and full.get("cells"):
                 fig, ax = plt.subplots(figsize=(4, 4))
                 draw_grid(ax, ctx.grid, ctx.depot, ctx.inst.stops, ctx.inst.terrain_cost)
                 cells = full["cells"]
                 ax.plot([c_[1] for c_ in cells], [c_[0] for c_ in cells], "k-", lw=1.5)
-                st.pyplot(stamped(fig, ctx))
-        if lg.get("answer"):
-            st.info(lg["answer"])
+                with mcol:
+                    st.pyplot(stamped(fig, ctx))
         if lg.get("error"):
             st.error(lg["error"])
 

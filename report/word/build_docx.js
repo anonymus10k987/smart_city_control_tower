@@ -209,13 +209,21 @@ function figureBlock(b) {
   // side by side, scaled to the same height so the two pictures line up
   const gap = 300;
   const avail = (CONTENT - gap) * 0.97;
-  const h = avail / b.items.reduce((a, it) => a + 1 / it.aspect, 0);
-  const ws = b.items.map((it) => Math.floor(h / it.aspect));
-  const cellW = ws.map((w) => w + 120);
-  const rest = CONTENT - cellW.reduce((a, c) => a + c, 0);
-  cellW[cellW.length - 1] += rest;
+  let ws, cellW, tableW = CONTENT;
+  if (b.items.every((it) => it.path.includes("ui_"))) {
+    // screenshots: same size in every row, so a short row is not blown up
+    ws = b.items.map((it) => Math.floor(CONTENT * it.frac));
+    cellW = ws.map((w) => w + 140);
+    tableW = cellW.reduce((a, c) => a + c, 0);
+  } else {
+    const h = avail / b.items.reduce((a, it) => a + 1 / it.aspect, 0);
+    ws = b.items.map((it) => Math.floor(h / it.aspect));
+    cellW = ws.map((w) => w + 120);
+    cellW[cellW.length - 1] += CONTENT - cellW.reduce((a, c) => a + c, 0);
+  }
   return [new Table({
-    width: { size: CONTENT, type: WidthType.DXA },
+    width: { size: tableW, type: WidthType.DXA },
+    alignment: AlignmentType.CENTER,
     columnWidths: cellW,
     borders: NOBORDER,
     rows: [new TableRow({
@@ -228,6 +236,26 @@ function figureBlock(b) {
           figCaption(it)],
       })),
     })],
+  })];
+}
+
+// text on the left, code screenshot and its caption on the right
+function codeFigBlock(b) {
+  const it = b.item;
+  const right = Math.round(CONTENT * 0.40);
+  const left = CONTENT - right;
+  const cellNo = { top: none, bottom: none, left: none, right: none };
+  return [new Table({
+    width: { size: CONTENT, type: WidthType.DXA },
+    columnWidths: [left, right],
+    borders: NOBORDER,
+    rows: [new TableRow({ cantSplit: true, children: [
+      new TableCell({ width: { size: left, type: WidthType.DXA }, borders: cellNo, margins: { left: 0, right: 160 },
+        verticalAlign: VerticalAlign.CENTER,
+        children: b.left.map((p) => para(runs(p.runs), { alignment: AlignmentType.JUSTIFIED, indent: { firstLine: 245 }, spacing: { before: 0, after: 20 } })) }),
+      new TableCell({ width: { size: right, type: WidthType.DXA }, borders: cellNo, margins: { left: 60, right: 0 },
+        children: [para([image(it, right - 80)], { alignment: AlignmentType.CENTER, spacing: { before: 60, after: 0 } }), figCaption(it)] }),
+    ] })],
   })];
 }
 
@@ -281,6 +309,7 @@ for (const b of blocks) {
     case "h1":
       body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, smallCaps: true })], {
         alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120 }, keepNext: true, keepLines: true,
+        pageBreakBefore: !!b.newpage,
       }));
       break;
     case "h2":
@@ -304,6 +333,9 @@ for (const b of blocks) {
       break;
     case "figure":
       body.push(...figureBlock(b));
+      break;
+    case "codefig":
+      body.push(...codeFigBlock(b));
       break;
     case "algorithm":
       body.push(...algorithmBlock(b));
