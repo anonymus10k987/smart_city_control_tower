@@ -35,6 +35,7 @@ class DaySim:
     def __init__(self, ctx, rm, config="C2", day=0, disruptions_on=None, parcels=None, record=True,
                  rival_on=True, verbose=False):
         self.ctx, self.rm, self.config, self.day_idx = ctx, rm, config, day
+        self.tour_events, self._game_cells = [], []
         self.rng = seeded_rng(ctx.members, "day", day, config)          # vehicle noise per config
         world_rng = seeded_rng(ctx.members, "world", day)               # same world for every config
         self.world_rng = world_rng
@@ -253,9 +254,12 @@ class DaySim:
                 steps += 1
                 # ---- rival encounter (blocker inside our 7 x 7 window)
                 if self.rival_on and cooldown == 0 and max(abs(self.rival[0] - pos[0]), abs(self.rival[1] - pos[1])) <= 3:
+                    self._game_cells = []
                     gcost, pos, phase = self.encounter(pos, b, planner, phase, slot)
                     cost += gcost
-                    cells.append(pos)
+                    if self._game_cells:
+                        self.tour_events.append((cells[-1], "rival"))
+                    cells.extend([c for c in self._game_cells[1:]] + ([pos] if not self._game_cells or self._game_cells[-1] != pos else []))
                     cooldown = 10
                     break                                   # replan from where the game ended
                 cooldown = max(cooldown - 1, 0)
@@ -269,6 +273,7 @@ class DaySim:
                         cost += c * self.delay_factor(W.cell(s2[0]), slot)
                         pos = W.cell(s2[0])
                         cells.append(pos)
+                        self.tour_events.append((pos, "slip"))
                         phase = s2[2]
                         self.move_rival(slot, pos, b)
                         if s2[1] & 1:                       # the slip (or its drift) passed the stop
@@ -338,6 +343,7 @@ class DaySim:
             return 0.0, pos, phase
         from .game import play
         out = play(G, seed=int(self.rng.integers(1 << 30)), record=True)
+        self._game_cells = [tuple(st[0]) for st in out["trace"]]
         last = out["trace"][-1]
         cost = G.fuel0 - last[2]
         self.rival = last[1]
@@ -394,6 +400,7 @@ class DaySim:
                 cum = 0.0
                 seq = tour + [self.ctx.depot]
                 path = []
+                self.tour_events = []
                 here, phase = self.ctx.depot, 0
                 for b in seq:
                     c, cells, here, phase = self.drive_leg(v, here, b, planner, slot, phase)
@@ -410,6 +417,7 @@ class DaySim:
                 if self.record:
                     self.trace["paths"].append({"vehicle": v, "slot": slot, "cells": path, "cost": cum,
                                                 "parcels": [p.pid for p in ps], "start": t_start,
+                                                "order": list(tour), "events": list(self.tour_events),
                                                 "end": self.v_free[v]})
         n = len(self.parcels)
         on_time = sum(1 for p in self.parcels if self.delivered.get(p.pid, (0, False))[1])

@@ -82,32 +82,42 @@ def day_figure(ctx, rm, stamp):
     S = DaySim(ctx, rm, "C2", 0, record=True)
     S.run()
     from experiments import maps
-    addr = {p.pid: p.addr for p in S.parcels}
-    nv = ctx.ext["fleet_size"]
-    fig, axes = plt.subplots(1, nv, figsize=(1.62 * nv, 2.15))
-    for v, ax in enumerate(axes):
+    from matplotlib.lines import Line2D
+    counts = {}
+    for p in S.trace["paths"]:
+        counts[p["vehicle"]] = counts.get(p["vehicle"], 0) + 1
+    v = max(sorted(counts), key=lambda k: counts[k])          # the vehicle with the most tours (lowest id on ties)
+    tours = [p for p in S.trace["paths"] if p["vehicle"] == v]
+    fig, axes = plt.subplots(1, len(tours), figsize=(1.5 * len(tours), 2.3))
+    axes = np.atleast_1d(axes)
+    for k, (ax, p) in enumerate(zip(axes, tours), start=1):
         maps.base_map(ax, ctx.grid)
-        tours = [p for p in S.trace["paths"] if p["vehicle"] == v]
-        stops = {addr[q] for p in tours for q in p["parcels"] if q in addr}
-        for p in tours:
-            maps.route(ax, p["cells"], color="black", lw=1.3)
-        for st in stops:
-            maps.marker(ax, st, "stop", size=4)
+        maps.route(ax, p["cells"], color="black", lw=1.3)
+        for cell, kind in p["events"]:
+            if kind == "slip":
+                ax.plot(cell[1], cell[0], "x", color="#6e6e6e", ms=4, mew=1.1, zorder=5)
+            else:
+                ax.plot(cell[1], cell[0], "*", color="black", mfc="white", ms=6.5, mew=0.8, zorder=5)
+        for i, st in enumerate(p["order"], start=1):
+            ax.plot(st[1], st[0], "s", mfc="white", mec="black", ms=6.5, mew=0.9, zorder=6)
+            ax.text(st[1], st[0], str(i), ha="center", va="center", fontsize=4.8, zorder=7)
         maps.marker(ax, ctx.depot, "start", size=6)
-        pl = lambda k, w: f"{k} {w}" + ("" if k == 1 else "s")
-        ax.set_title(f"Vehicle {v}: {pl(len(tours), 'tour')}, {pl(len(stops), 'stop')}", fontsize=7.5, pad=3)
-        if v:
+        n = len(p["order"])
+        ax.set_title(f"Tour {k} (slot {p['slot']}): {n} stop{'s' if n != 1 else ''}", fontsize=7.2, pad=3)
+        if k > 1:
             ax.set_yticklabels([])
     axes[0].set_ylabel("row", fontsize=7)
-    handles = maps.terrain_handles(ctx.inst.terrain_cost) + [
-        maps.line_handle("route", lw=1.3), maps.marker_handle("start", "depot"),
-        maps.marker_handle("stop", "delivery address", size=4)]
-    fig.text(0.5, 0.105, "column", ha="center", fontsize=7)
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.04), ncol=8, frameon=False,
-               fontsize=6.5, handlelength=1.4, columnspacing=1.0)
-    fig.suptitle(f"Day 0 under C2: on-time {S.result['on_time_rate'] * 100:.0f}%, "
-                 f"{S.result['interceptions']} rival interception(s)", fontsize=8, y=0.995)
-    fig.subplots_adjust(left=0.05, right=0.995, top=0.86, bottom=0.2, wspace=0.06)
+    fig.text(0.5, 0.115, "column", ha="center", fontsize=7)
+    handles = [Line2D([], [], color="black", lw=1.3, label="route driven"),
+               maps.marker_handle("start", "depot"),
+               Line2D([], [], ls="", marker="s", mfc="white", mec="black", ms=5.5, label="stop (visit order)"),
+               Line2D([], [], ls="", marker="x", color="#6e6e6e", ms=4, mew=1.1, label="slip, then replan"),
+               Line2D([], [], ls="", marker="*", color="black", mfc="white", ms=6.5, mew=0.8, label="rival encounter (game)")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.03), ncol=5, frameon=False,
+               fontsize=6.5, handlelength=1.6, columnspacing=1.2)
+    fig.suptitle(f"Day 0 under C2: every tour of vehicle {v}, one panel per tour "
+                 f"(fleet on-time rate {S.result['on_time_rate'] * 100:.0f}%)", fontsize=8, y=0.995)
+    fig.subplots_adjust(left=0.045, right=0.995, top=0.85, bottom=0.2, wspace=0.06)
     save_fig(fig, "fig_t4_day", stamp)
     with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
         f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")
