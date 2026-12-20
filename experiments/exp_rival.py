@@ -8,7 +8,7 @@ import pandas as pd
 from controltower.game import DEFAULT_WEIGHTS, FEATURES, Game, play, random_setup, wilson
 from deliveryagent.stats import mean_ci
 from deliveryagent.viz import draw_grid, terrain_legend
-from experiments.common import OUT, log, plt, pm, save_fig, save_table, fade_terrain
+from experiments.common import OUT, log, plt, pm, save_fig, save_table
 
 CANDIDATES = [
     DEFAULT_WEIGHTS,                 # our starting guess
@@ -122,30 +122,30 @@ def run(ctx, quick=False):
     o = play(G, seed=3000, record=True)
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    fig, ax = plt.subplots(figsize=(3.3, 3.3))
+    from experiments import maps
+    fig, ax = plt.subplots(figsize=(3.3, 3.5))
     sub = ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
-    draw_grid(ax, sub, (G.vstart[0] - G.r0, G.vstart[1] - G.c0), [(G.goal[0] - G.r0, G.goal[1] - G.c0)],
-              show_ids=False)
-    fade_terrain(ax, sub)
+    maps.base_map(ax, sub, row0=G.r0, col0=G.c0, tick_step=1)
     vt = [(s[0][0] - G.r0, s[0][1] - G.c0) for s in o["trace"]]
     rt = [(s[1][0] - G.r0, s[1][1] - G.c0) for s in o["trace"]]
-    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-", lw=1.8, zorder=4)
-    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "ko", ms=3.5, zorder=4)
-    ax.plot([c for _, c in rt], [r_ for r_, _ in rt], color="#555555", ls=(0, (2, 1.5)), lw=1.4, zorder=3)
-    ax.plot([c for _, c in rt], [r_ for r_, _ in rt], "x", color="#555555", ms=5, mew=1.4, zorder=3)
-    ax.plot(rt[0][1], rt[0][0], "o", mfc="white", mec="#555555", ms=7, mew=1.4, zorder=5)
-    ax.set_xticks(range(G.w))
-    ax.set_yticks(range(G.w))
-    ax.set_xticklabels(range(G.c0, G.c0 + G.w))
-    ax.set_yticklabels(range(G.r0, G.r0 + G.w))
-    ax.set_title(f"{G.w}x{G.w} window: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)")
-    handles = [Line2D([], [], marker="^", ls="", mfc="white", mec="black", ms=7, label="vehicle start"),
-               Line2D([], [], marker="s", ls="", mfc="white", mec="black", ms=7, label="goal (customer)"),
-               Line2D([], [], color="black", lw=1.8, marker="o", ms=3.5, label="our vehicle"),
-               Line2D([], [], color="#555555", ls=(0, (2, 1.5)), lw=1.4, marker="x", ms=5, label=f"rival ({G.rival_type})"),
-               Line2D([], [], marker="o", ls="", mfc="white", mec="#555555", ms=7, label="rival start"),
-               Patch(facecolor="black", label="blocked cell")]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False,
+    off = 0.13   # the rival is drawn slightly down-right so shared cells show both paths
+    maps.route(ax, rt, color="#808080", lw=1.5, offset=(off, off), z=3)
+    ax.plot([c + off for _, c in rt[1:]], [r_ + off for r_, _ in rt[1:]], "x", color="#808080", ms=4.5, mew=1.3, zorder=3.5)
+    maps.route(ax, vt, color="black", lw=1.8, z=4)
+    ax.plot([c for _, c in vt[1:]], [r_ for r_, _ in vt[1:]], "o", color="black", ms=3.2, zorder=4.5)
+    maps.marker(ax, (rt[0][0] + off, rt[0][1] + off), "rival", size=7)
+    maps.marker(ax, vt[0], "start", size=8)
+    maps.marker(ax, (G.goal[0] - G.r0, G.goal[1] - G.c0), "goal", size=7)
+    ax.set_xlabel("column")
+    ax.set_ylabel("row")
+    ax.set_title(f"{G.w}x{G.w} window: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)", fontsize=8)
+    from matplotlib.lines import Line2D
+    handles = [maps.marker_handle("start", "vehicle start", 6), maps.marker_handle("goal", "goal (customer)", 6),
+               Line2D([], [], color="black", lw=1.8, marker="o", ms=3.2, label="our vehicle"),
+               maps.marker_handle("rival", "rival start", 6),
+               Line2D([], [], color="#808080", lw=1.5, marker="x", ms=4.5, mew=1.3, label=f"rival ({G.rival_type})"),
+               maps.terrain_handles()[-1]]
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, frameon=False,
               fontsize=6.5, columnspacing=0.8, handlelength=1.8)
     save_fig(fig, "fig_t1_game", stamp)
     return {"weights": weights}

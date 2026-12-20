@@ -1460,7 +1460,7 @@
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t1_nodes.png",
     "frac": 0.52,
-    "aspect": 1.0759219088937093,
+    "aspect": 1.0756712774613506,
     "caption": [
      {
       "t": "Nodes searched by Minimax and Alpha-Beta (log scale)."
@@ -1471,10 +1471,10 @@
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t1_game.png",
     "frac": 0.42,
-    "aspect": 1.2483069977426637,
+    "aspect": 1.2598627787307033,
     "caption": [
      {
-      "t": "One game in the 7×7 window: our vehicle (solid) reaches the goal square while the blocker (dotted) tries to cut it off."
+      "t": "One game in the 7×7 window: our vehicle (black, dots) reaches the goal square while the blocker (grey, crosses) tries to cut it off."
      }
     ],
     "num": "3"
@@ -3787,7 +3787,7 @@
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_network.png",
     "frac": 0.53,
-    "aspect": 1.1257631257631258,
+    "aspect": 1.1244281793229642,
     "caption": [
      {
       "t": "Bayesian network for delivery delay (the two extra causes come from our instance)."
@@ -3798,10 +3798,10 @@
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_route_change.png",
     "frac": 0.4,
-    "aspect": 1.2138228941684666,
+    "aspect": 1.346217105263158,
     "caption": [
      {
-      "t": "A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out)."
+      "t": "A route that changes because of risk: the plain route (black) cuts through the riskiest zone (hatched); the risk-aware route (grey band) goes around it."
      }
     ],
     "num": "7"
@@ -4116,11 +4116,11 @@
   "items": [
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t4_day.png",
-    "frac": 0.36,
-    "aspect": 1.1976241900647948,
+    "frac": 0.88,
+    "aspect": 0.36909372579395816,
     "caption": [
      {
-      "t": "Routes of the four vehicles on day 0 under C2 (terrain faded; darker cells cost more; triangle = depot, squares = addresses)."
+      "t": "Routes of the four vehicles on day 0 under C2, one panel per vehicle (darker cells cost more; triangle = depot, squares = that vehicle's delivery addresses)."
      }
     ],
     "num": "9"

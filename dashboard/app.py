@@ -92,11 +92,13 @@ with tabs[0]:
         for p in trace["paths"]:
             if p["slot"] == slot:
                 cells = p["cells"]
-                ax.plot([c for _, c in cells], [r for r, _ in cells], color="black", ls=styles[p["vehicle"] % 4],
-                        lw=1.4, label=f"V{p['vehicle']} ({len(p['parcels'])} parcels)")
+                v = p["vehicle"]
+                off = 0.14 * (v - 1.5)   # small per-vehicle offset so shared streets show every route
+                ax.plot([c + off for _, c in cells], [r + off for r, _ in cells], color=["#000000", "#5a5a5a", "#8f8f8f", "#2b2b2b"][v % 4],
+                        ls="-", marker=["o", "s", "^", "D"][v % 4], ms=2.2, markevery=4, lw=1.4, label=f"V{p['vehicle']} ({len(p['parcels'])} parcels)")
         rv = [c for s, c in trace["rival"] if s == slot]
         if rv:
-            ax.plot([c for _, c in rv], [r for r, _ in rv], ":", color="#777777", lw=0.8)
+            ax.plot([c for _, c in rv], [r for r, _ in rv], "-", color="#9a9a9a", lw=0.9)
             ax.plot(rv[-1][1], rv[-1][0], "X", color="black", ms=9, label="rival")
         for a in ctx.addresses:
             ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3.5)
@@ -169,7 +171,7 @@ with tabs[3]:
     vt = [(s[0][0] - G.r0, s[0][1] - G.c0) for s in o["trace"][:k + 1]]
     rt = [(s[1][0] - G.r0, s[1][1] - G.c0) for s in o["trace"][:k + 1]]
     ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-o", ms=3)
-    ax.plot([c for _, c in rt], [r_ for r_, _ in rt], "k:x", ms=4)
+    ax.plot([c + 0.13 for _, c in rt], [r_ + 0.13 for r_, _ in rt], "-x", color="#808080", ms=4, lw=1.4)
     ax.plot(rt[-1][1], rt[-1][0], "X", color="black", ms=10)
     gcol, tcol = st.columns([1, 1])
     with gcol:

@@ -77,6 +77,6 @@ Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
  day  slot    goal                                                                                                                                           zone_risk hot_zone  base_cost  risk_true_cost
    0     8 (1, 13) {'north': 0.5188371779323147, 'south': 0.25246267089391583, 'east': 0.5392887479787744, 'west': 0.25246267089391583, 'centre': 0.25246267089391583}     east       70.0            71.5
 
-Done in 4.3 s
+Done in 4.4 s
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)

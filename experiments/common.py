@@ -71,7 +71,7 @@ def save_fig(fig, name, stamp, y=None):
     low = bb.y0 / fig.get_figheight()
     fig.text(0.5, low - 0.015, stamp, ha="center", va="top", fontsize=6.5, color=BLUE)
     for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(FIG, f"{name}.{ext}"), bbox_inches="tight", pad_inches=0.04)
+        fig.savefig(os.path.join(FIG, f"{name}.{ext}"), bbox_inches="tight", pad_inches=0.04, dpi=400)
     plt.close(fig)
     log(f"[figure] results/figures/{name}.png")
 

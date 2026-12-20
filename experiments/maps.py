@@ -1,0 +1,117 @@
+"""Clean grid maps for the report: calm terrain, solid routes, clear markers.
+
+Terrain is drawn in very light greys separated by thin white gutters, so routes
+drawn on top in solid black or dark grey stand out. Blocked cells are dark grey.
+"""
+import numpy as np
+from matplotlib.colors import ListedColormap
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+TERRAIN = ["#ffffff", "#f2f2f2", "#e2e2e2", "#cfcfcf"]   # road, grass, mud, ford
+BLOCKED = "#6a6a6a"
+NAMES = ["road", "grass", "mud", "ford"]
+
+
+def base_map(ax, grid, row0=0, col0=0, tick_step=None):
+    """Terrain with white cell gutters; axes labelled with real grid coordinates."""
+    n_r, n_c = grid.shape
+    img = np.where(grid < 0, 4, grid)
+    ax.imshow(img, cmap=ListedColormap(TERRAIN + [BLOCKED]), vmin=0, vmax=4,
+              interpolation="nearest", zorder=0)
+    ax.set_xticks(np.arange(-.5, n_c, 1), minor=True)
+    ax.set_yticks(np.arange(-.5, n_r, 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=0.6)
+    ax.tick_params(which="minor", length=0)
+    ax.tick_params(which="major", length=2, labelsize=7, pad=1.5)
+    step = tick_step or (5 if max(n_r, n_c) > 12 else 1)
+    ax.set_xticks(range(0, n_c, step))
+    ax.set_yticks(range(0, n_r, step))
+    ax.set_xticklabels([str(col0 + i) for i in range(0, n_c, step)])
+    ax.set_yticklabels([str(row0 + i) for i in range(0, n_r, step)])
+    for s in ax.spines.values():
+        s.set_linewidth(0.6)
+    ax.set_xlim(-.5, n_c - .5)
+    ax.set_ylim(n_r - .5, -.5)
+
+
+def terrain_handles(terrain_cost=None):
+    out = []
+    for i, t in enumerate(NAMES):
+        lab = f"{t} ({terrain_cost[t]})" if terrain_cost else t
+        out.append(Patch(facecolor=TERRAIN[i], edgecolor="#9a9a9a", linewidth=0.5, label=lab))
+    out.append(Patch(facecolor=BLOCKED, edgecolor=BLOCKED, label="blocked"))
+    return out
+
+
+def split_steps(cells):
+    """Break a path where it jumps more than one cell (drift, game hand-over), so no false diagonals."""
+    segs, cur = [], [cells[0]]
+    for a, b in zip(cells[:-1], cells[1:]):
+        if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 2:   # a drift step (one move + one push) stays joined
+            segs.append(cur)
+            cur = []
+        cur.append(b)
+    segs.append(cur)
+    return [s for s in segs if len(s) > 1]
+
+
+def route(ax, cells, color="black", lw=1.6, offset=(0.0, 0.0), z=4, under=None):
+    """Solid route through cell centres. `under` draws a wider band below it first."""
+    for seg in split_steps(list(cells)):
+        xs = [c + offset[1] for _, c in seg]
+        ys = [r + offset[0] for r, _ in seg]
+        if under:
+            ax.plot(xs, ys, color=under[0], lw=under[1], solid_capstyle="round",
+                    solid_joinstyle="round", zorder=z - 0.5)
+        ax.plot(xs, ys, color=color, lw=lw, solid_capstyle="round", solid_joinstyle="round", zorder=z)
+
+
+def marker(ax, rc, kind, size=7, label=None, z=6):
+    """Shared point markers: depot/start, goal, rival start."""
+    style = {"start": dict(marker="^", mfc="white", mec="black"),
+             "goal": dict(marker="s", mfc="black", mec="black"),
+             "stop": dict(marker="s", mfc="white", mec="black"),
+             "rival": dict(marker="o", mfc="white", mec="#555555")}[kind]
+    ax.plot(rc[1], rc[0], ls="", ms=size, mew=1.1, zorder=z, label=label, **style)
+
+
+def marker_handle(kind, label, size=6):
+    style = {"start": dict(marker="^", mfc="white", mec="black"),
+             "goal": dict(marker="s", mfc="black", mec="black"),
+             "stop": dict(marker="s", mfc="white", mec="black"),
+             "rival": dict(marker="o", mfc="white", mec="#555555")}[kind]
+    return Line2D([], [], ls="", ms=size, mew=1.1, label=label, **style)
+
+
+def line_handle(label, color="black", lw=1.6, under=None, marker=None, ms=4):
+    if under:
+        # a two-tone line handle drawn as the wide band; the legend shows the band colour
+        return Line2D([], [], color=under[0], lw=under[1], label=label, solid_capstyle="round")
+    return Line2D([], [], color=color, lw=lw, label=label, marker=marker, ms=ms)
+
+
+def zone(ax, mask, hatch="////", color="#4d4d4d"):
+    """Hatch exactly the cells of a zone and outline its border along cell edges."""
+    from matplotlib.patches import Rectangle
+    n_r, n_c = mask.shape
+    for r in range(n_r):
+        for c in range(n_c):
+            if mask[r, c]:
+                ax.add_patch(Rectangle((c - .5, r - .5), 1, 1, fill=False, hatch=hatch, edgecolor=color,
+                                       linewidth=0, zorder=1))
+    segs = []
+    for r in range(n_r):
+        for c in range(n_c):
+            if not mask[r, c]:
+                continue
+            if r == 0 or not mask[r - 1, c]:
+                segs.append(((c - .5, c + .5), (r - .5, r - .5)))
+            if r == n_r - 1 or not mask[r + 1, c]:
+                segs.append(((c - .5, c + .5), (r + .5, r + .5)))
+            if c == 0 or not mask[r, c - 1]:
+                segs.append(((c - .5, c - .5), (r - .5, r + .5)))
+            if c == n_c - 1 or not mask[r, c + 1]:
+                segs.append(((c + .5, c + .5), (r - .5, r + .5)))
+    for xs, ys in segs:
+        ax.plot(xs, ys, color="black", lw=1.1, zorder=1.2, solid_capstyle="projecting")

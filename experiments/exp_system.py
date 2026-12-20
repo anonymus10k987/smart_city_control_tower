@@ -9,7 +9,7 @@ from controltower.dispatcher import TEST_REQUESTS, Dispatcher, score_call
 from controltower.sim import CONFIGS, EXTRA_CONFIGS, DaySim
 from deliveryagent.stats import mean_ci
 from deliveryagent.viz import draw_grid
-from experiments.common import OUT, log, plt, pm, save_fig, save_table, fade_terrain
+from experiments.common import OUT, log, plt, pm, save_fig, save_table
 
 
 def run(ctx, rm, quick=False, provider=None):
@@ -81,36 +81,33 @@ def day_figure(ctx, rm, stamp):
     """One recorded day (C2) for the figure; each tour drawn on its own."""
     S = DaySim(ctx, rm, "C2", 0, record=True)
     S.run()
-    fig, ax = plt.subplots(figsize=(3.4, 3.4))
-    draw_grid(ax, ctx.grid, ctx.depot, [], ctx.inst.terrain_cost, show_ids=False)
-    n = ctx.grid.shape[0]
-    fade_terrain(ax, ctx.grid)
-    styles = ["-", "--", ":", "-."]
-    seen = set()
-    for p in S.trace["paths"]:
-        v = p["vehicle"]
-        cells = p["cells"]
-        segs, cur = [], [cells[0]]
-        for c0, c1 in zip(cells[:-1], cells[1:]):
-            if abs(c0[0] - c1[0]) + abs(c0[1] - c1[1]) > 1:   # not a single step (rival game end, drift): new segment
-                segs.append(cur)
-                cur = []
-            cur.append(c1)
-        segs.append(cur)
-        for k, sg in enumerate(segs):
-            ax.plot([c for _, c in sg], [r for r, _ in sg], color="black", ls=styles[v % 4], lw=1.3, zorder=3,
-                    label=f"vehicle {v}" if v not in seen else None)
-            seen.add(v)
-    rv = [c for _, c in S.trace["rival"]][::5]
-    if rv:
-        ax.plot([c for _, c in rv], [r for r, _ in rv], "x", color="#555555", ms=3, zorder=3, label="rival (sampled)")
-    for a in ctx.addresses:
-        ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3, zorder=4)
-    ax.set_title(f"Day 0, C2: on-time {S.result['on_time_rate'] * 100:.0f}%, {S.result['interceptions']} interceptions")
-    h, l = ax.get_legend_handles_labels()
-    order = sorted(range(len(l)), key=lambda i: l[i])
-    ax.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.13),
-              ncol=3, frameon=False, fontsize=6.5)
+    from experiments import maps
+    addr = {p.pid: p.addr for p in S.parcels}
+    nv = ctx.ext["fleet_size"]
+    fig, axes = plt.subplots(1, nv, figsize=(1.62 * nv, 2.15))
+    for v, ax in enumerate(axes):
+        maps.base_map(ax, ctx.grid)
+        tours = [p for p in S.trace["paths"] if p["vehicle"] == v]
+        stops = {addr[q] for p in tours for q in p["parcels"] if q in addr}
+        for p in tours:
+            maps.route(ax, p["cells"], color="black", lw=1.3)
+        for st in stops:
+            maps.marker(ax, st, "stop", size=4)
+        maps.marker(ax, ctx.depot, "start", size=6)
+        pl = lambda k, w: f"{k} {w}" + ("" if k == 1 else "s")
+        ax.set_title(f"Vehicle {v}: {pl(len(tours), 'tour')}, {pl(len(stops), 'stop')}", fontsize=7.5, pad=3)
+        if v:
+            ax.set_yticklabels([])
+    axes[0].set_ylabel("row", fontsize=7)
+    handles = maps.terrain_handles(ctx.inst.terrain_cost) + [
+        maps.line_handle("route", lw=1.3), maps.marker_handle("start", "depot"),
+        maps.marker_handle("stop", "delivery address", size=4)]
+    fig.text(0.5, 0.105, "column", ha="center", fontsize=7)
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.04), ncol=8, frameon=False,
+               fontsize=6.5, handlelength=1.4, columnspacing=1.0)
+    fig.suptitle(f"Day 0 under C2: on-time {S.result['on_time_rate'] * 100:.0f}%, "
+                 f"{S.result['interceptions']} rival interception(s)", fontsize=8, y=0.995)
+    fig.subplots_adjust(left=0.05, right=0.995, top=0.86, bottom=0.2, wspace=0.06)
     save_fig(fig, "fig_t4_day", stamp)
     with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
         f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")

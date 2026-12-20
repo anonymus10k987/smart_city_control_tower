@@ -6,7 +6,7 @@ from controltower.risk import QUERIES, RiskModel, resolve_query
 from deliveryagent.viz import draw_grid, terrain_legend
 import os
 
-from experiments.common import GEN, log, plt, save_fig, save_table, fade_terrain
+from experiments.common import GEN, log, plt, save_fig, save_table
 
 
 def wide_table(df, path):
@@ -117,23 +117,32 @@ def run(ctx, quick=False):
     example = route_change_example(ctx, rm)
     if example:
         base, risky, info = example
-        fig, ax = plt.subplots(figsize=(3.4, 3.4))
-        draw_grid(ax, ctx.grid, ctx.depot, [info["goal"]], ctx.inst.terrain_cost, show_ids=False)
-        fade_terrain(ax, ctx.grid)
+        from experiments import maps
+        fig, ax = plt.subplots(figsize=(3.4, 3.7))
+        maps.base_map(ax, ctx.grid)
         zm = ctx.zone_map()
+        top = max(info["zone_risk"].values())
         hot = np.zeros(ctx.grid.shape)
         for z, p in info["zone_risk"].items():
-            hot[zm == z] = p
-        zone_mask = hot >= max(info["zone_risk"].values()) - 1e-9
-        ax.contourf(np.arange(ctx.n), np.arange(ctx.n), zone_mask.astype(float), levels=[0.5, 1.5],
-                    colors="none", hatches=["..."], zorder=2)
-        ax.contour(np.arange(ctx.n), np.arange(ctx.n), zone_mask.astype(float), levels=[0.5], colors="black",
-                   linewidths=1.0, zorder=2)
-        ax.plot([c for _, c in base.cells], [r for r, _ in base.cells], "k-", lw=1.6, zorder=3, label=f"plain cost ({info['base_cost']:.1f})")
-        ax.plot([c + 0.15 for _, c in risky.cells], [r + 0.15 for r, _ in risky.cells], "k--", lw=1.6, zorder=3,
-                label=f"risk-aware ({info['risk_true_cost']:.1f} plain, {risky.cost:.1f} risk)")
-        ax.set_title(f"Slot {info['slot']}: riskiest zone {info['hot_zone']} (dotted, P(delay)={max(info['zone_risk'].values()):.2f})")
-        ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.3), ncol=1, frameon=False)
+            if p >= top - 1e-9:
+                hot[zm == z] = 1.0
+        maps.zone(ax, hot > 0.5)
+        maps.route(ax, risky.cells, color="#9a9a9a", lw=4.2, z=3)
+        maps.route(ax, base.cells, color="black", lw=1.4, z=4)
+        maps.marker(ax, ctx.depot, "start", size=7)
+        maps.marker(ax, info["goal"], "goal", size=6)
+        ax.set_xlabel("column")
+        ax.set_ylabel("row")
+        ax.set_title(f"Slot {info['slot']}: riskiest zone {info['hot_zone']} (P(delay) = {top:.2f})", fontsize=8)
+        from matplotlib.patches import Patch
+        handles = [maps.line_handle(f"plain-cost route (cost {info['base_cost']:.1f})", lw=1.4),
+                   maps.line_handle(f"risk-aware route ({info['risk_true_cost']:.1f} plain, {risky.cost:.1f} with risk)",
+                                    color="#9a9a9a", lw=4.2),
+                   Patch(facecolor="white", edgecolor="#4d4d4d", hatch="////", linewidth=0.8,
+                         label="riskiest zone"),
+                   maps.marker_handle("start", "depot"), maps.marker_handle("goal", "customer")]
+        ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=1, frameon=False,
+                  fontsize=6.5, handlelength=2.2)
         save_fig(fig, "fig_t3_route_change", stamp)
         save_table(pd.DataFrame([{k: (str(v) if isinstance(v, (dict, tuple)) else v) for k, v in info.items()}]),
                    "t3_route_change", "Route change caused by risk-aware costs", stamp, tex=False)
