@@ -1,0 +1,6560 @@
+[
+ {
+  "type": "title",
+  "runs": [
+   {
+    "t": "A Smart City Delivery Control Tower Integrating Adversarial Search, Constraint-Based Fleet Scheduling, Bayesian Risk Estimation and an LLM Dispatcher"
+   }
+  ]
+ },
+ {
+  "type": "authors",
+  "lines": [
+   [
+    {
+     "t": "Amna Siddiqui (503743), Faiza Ilyas (506156), M. Abdullah (505231)"
+    }
+   ],
+   [
+    {
+     "t": "CS-370 Artificial Intelligence – Semester Project"
+    }
+   ],
+   [
+    {
+     "t": "Instance "
+    },
+    {
+     "t": "692e1f34",
+     "code": true
+    }
+   ]
+  ]
+ },
+ {
+  "type": "abstract",
+  "runs": [
+   {
+    "t": "We turn our OEL delivery agent into a small delivery company that runs four vehicles in the same 20×20 city (instance "
+   },
+   {
+    "t": "692e1f34",
+    "code": true
+   },
+   {
+    "t": ", twists fog, wind drift and a pluggable third twist). Every new part calls the OEL planner through two functions, "
+   },
+   {
+    "t": "plan(start, goals)",
+    "code": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "cost(a, b)",
+    "code": true
+   },
+   {
+    "t": ". A blocker rival is handled with Minimax and Alpha-Beta on a 7×7 window and our five-feature evaluation; Alpha-Beta searches 92% fewer nodes at depth six and our vehicle wins 30 of 40 games when it slips with probability 0.21 (all 40 without slips). The daily fleet schedule is a CSP with six rules; backtracking with MRV and forward checking solves the 33-parcel day and the 106-parcel stress test without a single backtrack, where plain backtracking times out, and min-conflicts solves the stress test in 1.9 s on average. A six-node Bayesian network learned from 5000 simulator runs gives the probability of a delay; our rejection sampler matches pgmpy's exact answers to within 0.011 at 10"
+   },
+   {
+    "t": "5",
+    "sup": true
+   },
+   {
+    "t": " samples, and the network shows explaining away (0.372 to 0.213). Over 20 simulated days with three disruptions, CSP scheduling raises the on-time rate from 30.6% (planner only) to 44.2%, and risk-aware routes give a small further gain (45.6%) that is inside the confidence interval. A Gemini dispatcher with four checked tools handled all ten test requests correctly, and refused the two that named things that do not exist. One command reproduces every result."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "I. Introduction"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "In the OEL we planned the route of one delivery agent with A* search [1]. Here the same city becomes a delivery company: a rival tries to block our vehicles (Task 1), a fleet of four vehicles must be scheduled (Task 2), deliveries can be late because of weather, rush hour, congestion, roadworks and public events (Task 3), and all parts are joined in a daily control loop with a natural-language dispatcher (Task 4). Section II describes the system and how it reuses the OEL. Sections III–VI cover the four tasks with their formal models, implementation and results. Section VII lists limitations and Section VIII discusses ethics."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "II. System Overview and Reuse of the OEL"
+ },
+ {
+  "type": "h2",
+  "text": "A. Instance"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The instructor's generator, run as "
+   },
+   {
+    "t": "oel_instance.py --project",
+    "code": true
+   },
+   {
+    "t": " with our three CMS IDs, gives the OEL city (grid 20×20, obstacle density 0.203, terrain costs road 3, grass 4, mud 6, ford 7, start (12,10), which we use as the depot) and the project settings: a "
+   },
+   {
+    "t": "blocker",
+    "i": true
+   },
+   {
+    "t": " rival with search depth 3 and slip probability 0.21; a fleet of 4 vehicles of capacity 8 with capabilities V0, V1 = {standard, cold chain}, V2 = {standard, cold chain, hazmat}, V3 = {standard, hazmat}; 33 parcels per day and 106 in the stress test; 12 time slots with windows of 2 slots; one charging bay; extra risk causes "
+   },
+   {
+    "t": "roadworks",
+    "i": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "public event",
+    "i": true
+   },
+   {
+    "t": "; λ = 1.09; and three disruptions: a depot outage at slot 2 (2 slots), a rival swarm at slot 3 (2 rival moves per vehicle move) and a breakdown of vehicle 3 at slot 7."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. Architecture"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The OEL package "
+   },
+   {
+    "t": "deliveryagent",
+    "code": true
+   },
+   {
+    "t": " is copied unchanged into the project repository. Its "
+   },
+   {
+    "t": "Planner",
+    "code": true
+   },
+   {
+    "t": " runs A* with our TRM heuristic (terrain-aware relaxed MST, admissible and consistent) on the state (cell, delivered set, time phase), so wind drift and the third twist act on every route. A "
+   },
+   {
+    "t": "Context",
+    "code": true
+   },
+   {
+    "t": " object loads "
+   },
+   {
+    "t": "config.json",
+    "code": true
+   },
+   {
+    "t": ", calls the generator, applies viva overrides and exposes "
+   },
+   {
+    "t": "plan",
+    "code": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "cost",
+    "code": true
+   },
+   {
+    "t": ". The four tasks are separate modules ("
+   },
+   {
+    "t": "game",
+    "code": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "csp",
+    "code": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "risk",
+    "code": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "sim",
+    "code": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "dispatcher",
+    "code": true
+   },
+   {
+    "t": "). The risk-aware planner is the same OEL planner with every cell-entry cost multiplied by a factor ≥ 1 before search; because TRM reads its lower bounds from the same scaled map, the heuristic stays admissible."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "We use 40 customer addresses: the three OEL stops and 37 seeded free cells reachable from the depot. One time slot lasts "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": " = 213.8 cost units, which is 1.25 times the longest depot round trip, so every address can be served alone in one slot."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "C. Control tower as an agent"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table I gives the PEAS description of the whole control tower. The environment is partially observable (fog for the vehicles, unobserved congestion and future disruptions for the tower), stochastic (slips, delays, the rival, disruptions), sequential, dynamic (the rival moves and events fire while the tower plans), discrete (cells and slots) and multi-agent (four cooperating vehicles and one adversarial rival). The tower is therefore a utility-based agent: it trades on-time delivery against travel cost and risk, and replans when its model of the world turns out to be wrong."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "I",
+  "caption": [
+   {
+    "t": "PEAS of the control tower"
+   }
+  ],
+  "header": null,
+  "rows": [
+   [
+    [
+     {
+      "t": "Performance",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "on-time rate, total route cost, rival interceptions, schedule feasibility, correct dispatcher answers"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Environment",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "20×20 city with terrain, wind, fog, tidal fords; 40 addresses; depot with 2 docks and 1 charging bay; blocker rival; weather, rush hour, roadworks, events; disruptions"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Actuators",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "assign parcel to (vehicle, slot); move a vehicle N/S/E/W or wait; charge; reschedule; answer the user through four tools"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Sensors",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "vehicle positions and fuel; cells within fog radius; rival inside the 7×7 window; weather, roadworks and event reports per zone; disruption events; user requests"
+     }
+    ]
+   ]
+  ],
+  "spec": "@{}p{2.3cm}p{12.6cm}@{}",
+  "small": false,
+  "label": "tab:peas"
+ },
+ {
+  "type": "h2",
+  "text": "D. Third twist"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Our OEL third twist is not yet approved. We proposed "
+   },
+   {
+    "t": "tidal fords",
+    "i": true
+   },
+   {
+    "t": " (ford cells are flooded in phases 3–5 of a 6-step tide cycle), with "
+   },
+   {
+    "t": "heavy van",
+    "i": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "priority deadline",
+    "i": true
+   },
+   {
+    "t": " as alternatives. All three are plug-ins; the results below use tidal fords, and "
+   },
+   {
+    "t": "--third <name>",
+    "code": true
+   },
+   {
+    "t": " switches both the planner and CSP rule (f)."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "E. Reproducibility and identification"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "python run_all.py",
+    "code": true
+   },
+   {
+    "t": " reproduces every table and figure (about six minutes; "
+   },
+   {
+    "t": "--quick",
+    "code": true
+   },
+   {
+    "t": " about two), and "
+   },
+   {
+    "t": "--set key=value",
+    "code": true
+   },
+   {
+    "t": " changes any parameter for the viva. Every table, figure, console line and dashboard screen prints the member stamp."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "III. Task 1: Rival Agent"
+ },
+ {
+  "type": "h2",
+  "text": "A. Game model"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The game is played in the 7×7 window around our vehicle. A state is ("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "r",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "f",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "t",
+    "i": true
+   },
+   {
+    "t": "): vehicle cell, rival cell, fuel and ply. The vehicle (MAX) moves first. It moves N, S, E or W with the OEL transition model (terrain cost, wind drift, tidal fords) or waits (cost 3, the cheapest terrain); it cannot enter the rival's cell or leave the window. The rival (MIN) moves N, S, E or W and must keep moving (a vehicle cannot park on the road). A blocker cannot enter the vehicle's cell or the goal cell (the customer's door); chasers and interceptors can capture. The goal is the next stop, or the window cell closest to it in OEL relaxed distance. Fuel starts at 1.6 times the OEL plan cost to the goal. The vehicle wins on the goal, loses when fuel becomes negative (or when caught), and draws after 30 turns."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. Search and evaluation"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Minimax and Alpha-Beta are written recursively from scratch. Alpha-Beta orders vehicle moves by relaxed distance to the goal and rival moves by distance to the vehicle. Non-terminal leaves are scored by our evaluation "
+   },
+   {
+    "t": "e",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ") = "
+   },
+   {
+    "t": "w",
+    "i": true,
+    "b": true
+   },
+   {
+    "t": "·"
+   },
+   {
+    "t": "f",
+    "i": true,
+    "b": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ") with five features: (f1) progress −"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ")/"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "0",
+    "sub": true
+   },
+   {
+    "t": ", where "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": " is the OEL relaxed (TRM) distance to the goal; (f2) rival distance, the BFS distance in the window capped at 6, divided by 6; (f3) fuel margin ("
+   },
+   {
+    "t": "f",
+    "i": true
+   },
+   {
+    "t": " − "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "))/"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "0",
+    "sub": true
+   },
+   {
+    "t": "; (f4) a flag set when the rival is closer to the goal than we are and can therefore block; (f5) mobility, the number of legal vehicle moves divided by 5. Terminal states score ±10"
+   },
+   {
+    "t": "4",
+    "sup": true
+   },
+   {
+    "t": " plus remaining fuel. The rival searches with the depth from the instance (3 plies) and minimises the same evaluation; our vehicle searches 4 plies."
+   }
+  ]
+ },
+ {
+  "type": "algorithm",
+  "num": "1",
+  "caption": [
+   {
+    "t": "Alpha-Beta with move ordering (ours)"
+   }
+  ],
+  "lines": [
+   {
+    "indent": 0,
+    "runs": [
+     {
+      "t": "function",
+      "b": true
+     },
+     {
+      "t": " AB("
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "d",
+      "i": true
+     },
+     {
+      "t": ", max, α, β)"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "nodes ← nodes + 1"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "d",
+      "i": true
+     },
+     {
+      "t": " = 0 "
+     },
+     {
+      "t": "or",
+      "b": true
+     },
+     {
+      "t": " terminal("
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ") "
+     },
+     {
+      "t": "then return",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "e",
+      "i": true
+     },
+     {
+      "t": "("
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ")"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "K",
+      "i": true
+     },
+     {
+      "t": " ← children("
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ") sorted (vehicle: by "
+     },
+     {
+      "t": "D",
+      "i": true
+     },
+     {
+      "t": "; rival: by distance to vehicle)"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "max",
+      "i": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "then",
+      "b": true
+     }
+    ]
+   },
+   {
+    "indent": 2,
+    "runs": [
+     {
+      "t": "for",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "c",
+      "i": true
+     },
+     {
+      "t": " ∈ "
+     },
+     {
+      "t": "K",
+      "i": true
+     },
+     {
+      "t": ": α ← max(α, AB("
+     },
+     {
+      "t": "c",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "d",
+      "i": true
+     },
+     {
+      "t": "−1, false, α, β))"
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " α ≥ β "
+     },
+     {
+      "t": "then break",
+      "b": true
+     },
+     {
+      "t": "   (β cut-off)"
+     }
+    ]
+   },
+   {
+    "indent": 2,
+    "runs": [
+     {
+      "t": "return",
+      "b": true
+     },
+     {
+      "t": " α"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "else",
+      "b": true
+     }
+    ]
+   },
+   {
+    "indent": 2,
+    "runs": [
+     {
+      "t": "for",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "c",
+      "i": true
+     },
+     {
+      "t": " ∈ "
+     },
+     {
+      "t": "K",
+      "i": true
+     },
+     {
+      "t": ": β ← min(β, AB("
+     },
+     {
+      "t": "c",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "d",
+      "i": true
+     },
+     {
+      "t": "−1, true, α, β))"
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " α ≥ β "
+     },
+     {
+      "t": "then break",
+      "b": true
+     },
+     {
+      "t": "   (α cut-off)"
+     }
+    ]
+   },
+   {
+    "indent": 2,
+    "runs": [
+     {
+      "t": "return",
+      "b": true
+     },
+     {
+      "t": " β"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "C. Slip and replanning"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "After the vehicle chooses a move, it slips with probability "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": " = 0.21 to a random perpendicular move (or stays if that move is illegal). The plan was made for another cell, so the vehicle searches again from where it landed; we count these replans."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "D. Results"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table II and Fig. 1 give the nodes searched from ten fixed positions. Both methods return the same value at every depth (checked in code). Alpha-Beta saves 74% of the nodes at depth 4 and 92% at depth 6, and move ordering doubles the saving compared with Alpha-Beta in generated order. We tuned the weights at vehicle depth 2, where the evaluation matters most, over 30 seeded games per candidate (Table III). Progress alone already wins 22 of 30 games; adding rival distance, fuel margin and the rival-ahead penalty gives the best score (23 wins, 7 losses), and among the tied candidates we keep the one that finishes with the most fuel, "
+   },
+   {
+    "t": "w",
+    "i": true,
+    "b": true
+   },
+   {
+    "t": " = (14, 3, 2, −3, 1). The differences between candidates are one or two games, so the tuning mainly confirms that progress dominates."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table IV gives 40 games per setting with Wilson 95% intervals. Without slips the vehicle wins every game. With "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "=0.21 it wins 75% [0.60, 0.86] and loses 25%: slips waste fuel and give the blocker time to step into the corridor. The vehicle replans 1.9±0.4 times per game, on 17.8±3.7% of its turns, and games last 9.9±1.3 turns instead of 7.1±1.0."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "II",
+  "caption": [
+   {
+    "t": "Nodes searched per depth (mean of 10 positions)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "depth (plies)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Minimax nodes",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Alpha-Beta nodes",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Alpha-Beta, no ordering",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "saved (%)",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "1"
+     }
+    ],
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "2"
+     }
+    ],
+    [
+     {
+      "t": "17"
+     }
+    ],
+    [
+     {
+      "t": "11"
+     }
+    ],
+    [
+     {
+      "t": "12"
+     }
+    ],
+    [
+     {
+      "t": "35"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "3"
+     }
+    ],
+    [
+     {
+      "t": "65"
+     }
+    ],
+    [
+     {
+      "t": "29"
+     }
+    ],
+    [
+     {
+      "t": "37"
+     }
+    ],
+    [
+     {
+      "t": "56"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "212"
+     }
+    ],
+    [
+     {
+      "t": "54"
+     }
+    ],
+    [
+     {
+      "t": "80"
+     }
+    ],
+    [
+     {
+      "t": "74"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "809"
+     }
+    ],
+    [
+     {
+      "t": "139"
+     }
+    ],
+    [
+     {
+      "t": "231"
+     }
+    ],
+    [
+     {
+      "t": "83"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "6"
+     }
+    ],
+    [
+     {
+      "t": "2696"
+     }
+    ],
+    [
+     {
+      "t": "227"
+     }
+    ],
+    [
+     {
+      "t": "480"
+     }
+    ],
+    [
+     {
+      "t": "92"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrr",
+  "small": false,
+  "label": "tab:nodes"
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t1_nodes.png",
+    "frac": 0.52,
+    "aspect": 1.0759219088937093,
+    "caption": [
+     {
+      "t": "Nodes searched by Minimax and Alpha-Beta (log scale)."
+     }
+    ],
+    "num": "1"
+   },
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t1_game.png",
+    "frac": 0.42,
+    "aspect": 1.2483069977426637,
+    "caption": [
+     {
+      "t": "One game in the 7×7 window: our vehicle (solid) reaches the goal square while the blocker (dotted) tries to cut it off."
+     }
+    ],
+    "num": "2"
+   }
+  ]
+ },
+ {
+  "type": "tablepair",
+  "items": [
+   {
+    "type": "table",
+    "num": "III",
+    "caption": [
+     {
+      "t": "Weight tuning, 30 games per candidate (vehicle depth 2)"
+     }
+    ],
+    "header": [
+     [
+      {
+       "t": "weights (f1..f5)",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "wins",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "draws",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "losses",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "score",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "mean fuel left",
+       "b": true
+      }
+     ]
+    ],
+    "rows": [
+     [
+      [
+       {
+        "t": "(10, 2, 4, -3, 1)"
+       }
+      ],
+      [
+       {
+        "t": "23"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "7"
+       }
+      ],
+      [
+       {
+        "t": "16"
+       }
+      ],
+      [
+       {
+        "t": "5.6"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(10, 0, 0, 0, 0)"
+       }
+      ],
+      [
+       {
+        "t": "22"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "8"
+       }
+      ],
+      [
+       {
+        "t": "14"
+       }
+      ],
+      [
+       {
+        "t": "4.7"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(10, 4, 0, 0, 0)"
+       }
+      ],
+      [
+       {
+        "t": "21"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "9"
+       }
+      ],
+      [
+       {
+        "t": "12"
+       }
+      ],
+      [
+       {
+        "t": "4.7"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(10, 0, 4, 0, 0)"
+       }
+      ],
+      [
+       {
+        "t": "22"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "8"
+       }
+      ],
+      [
+       {
+        "t": "14"
+       }
+      ],
+      [
+       {
+        "t": "5.0"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(10, 2, 4, -6, 0)"
+       }
+      ],
+      [
+       {
+        "t": "21"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "9"
+       }
+      ],
+      [
+       {
+        "t": "12"
+       }
+      ],
+      [
+       {
+        "t": "5.2"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(10, 2, 4, -3, 3)"
+       }
+      ],
+      [
+       {
+        "t": "23"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "7"
+       }
+      ],
+      [
+       {
+        "t": "16"
+       }
+      ],
+      [
+       {
+        "t": "4.5"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(6, 1, 8, -2, 1)"
+       }
+      ],
+      [
+       {
+        "t": "22"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "8"
+       }
+      ],
+      [
+       {
+        "t": "14"
+       }
+      ],
+      [
+       {
+        "t": "5.3"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "(14, 3, 2, -3, 1)"
+       }
+      ],
+      [
+       {
+        "t": "23"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "7"
+       }
+      ],
+      [
+       {
+        "t": "16"
+       }
+      ],
+      [
+       {
+        "t": "5.8"
+       }
+      ]
+     ]
+    ],
+    "spec": "lrrrrr",
+    "small": false,
+    "label": "tab:tune"
+   },
+   {
+    "type": "table",
+    "num": "IV",
+    "caption": [
+     {
+      "t": "40 games per setting (Wilson 95% CI)"
+     }
+    ],
+    "header": [
+     [
+      {
+       "t": "slip",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "outcome",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "games",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "rate",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "95% CI",
+       "b": true
+      }
+     ]
+    ],
+    "rows": [
+     [
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "win"
+       }
+      ],
+      [
+       {
+        "t": "40"
+       }
+      ],
+      [
+       {
+        "t": "1.00"
+       }
+      ],
+      [
+       {
+        "t": "[0.91, 1.00]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "draw"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "[0.00, 0.09]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "loss"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "[0.00, 0.09]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "replans/game"
+       }
+      ],
+      [
+       {
+        "t": "40"
+       }
+      ],
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "± 0.00"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "turns replanned (%)"
+       }
+      ],
+      [
+       {
+        "t": "40"
+       }
+      ],
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "± 0.0"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.21"
+       }
+      ],
+      [
+       {
+        "t": "win"
+       }
+      ],
+      [
+       {
+        "t": "30"
+       }
+      ],
+      [
+       {
+        "t": "0.75"
+       }
+      ],
+      [
+       {
+        "t": "[0.60, 0.86]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.21"
+       }
+      ],
+      [
+       {
+        "t": "draw"
+       }
+      ],
+      [
+       {
+        "t": "0"
+       }
+      ],
+      [
+       {
+        "t": "0.00"
+       }
+      ],
+      [
+       {
+        "t": "[0.00, 0.09]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.21"
+       }
+      ],
+      [
+       {
+        "t": "loss"
+       }
+      ],
+      [
+       {
+        "t": "10"
+       }
+      ],
+      [
+       {
+        "t": "0.25"
+       }
+      ],
+      [
+       {
+        "t": "[0.14, 0.40]"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.21"
+       }
+      ],
+      [
+       {
+        "t": "replans/game"
+       }
+      ],
+      [
+       {
+        "t": "40"
+       }
+      ],
+      [
+       {
+        "t": "1.93"
+       }
+      ],
+      [
+       {
+        "t": "± 0.42"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "0.21"
+       }
+      ],
+      [
+       {
+        "t": "turns replanned (%)"
+       }
+      ],
+      [
+       {
+        "t": "40"
+       }
+      ],
+      [
+       {
+        "t": "17.82"
+       }
+      ],
+      [
+       {
+        "t": "± 3.7"
+       }
+      ]
+     ]
+    ],
+    "spec": "lrrrr",
+    "small": false,
+    "label": "tab:games"
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "IV. Task 2: Fleet Scheduling"
+ },
+ {
+  "type": "h2",
+  "text": "A. Model"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Each parcel "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": " has an address, a class (standard, cold chain or hazmat; 15% of each special class) and a window ["
+   },
+   {
+    "t": "e",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "l",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "] of two slots. The variable of a parcel is "
+   },
+   {
+    "t": "X",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " = ("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "), its vehicle and slot. A vehicle that works in slot "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": " loads at the depot at the start of the slot, delivers that slot's parcels and returns. The rules are in Table V. Rules (a), (b) and (f) are unary and shrink the domains before search; (c) and (d) constrain the group of parcels with the same ("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "), and (e) constrains a whole slot. Rule (d) uses the OEL "
+   },
+   {
+    "t": "cost(a,b)",
+    "code": true
+   },
+   {
+    "t": ": the shortest tour depot–addresses–depot, computed exactly with Held-Karp dynamic programming [3] (at most 8 addresses), must fit in "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": ". An exact tour makes the check independent of the order in which parcels were assigned. Rule (f) comes from the third twist: with tidal fords, an address whose cheapest depot round trip crosses a ford is not served in a high-tide slot. The generator gives one charging bay but no depot limit, so (e) uses two loading docks (our choice); the charging bay is used in the simulation (Section VI)."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "V",
+  "caption": [
+   {
+    "t": "CSP rules; variables "
+   },
+   {
+    "t": "X",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "=("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "rule",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "scope",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "condition",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "(a) window"
+     }
+    ],
+    [
+     {
+      "t": "unary"
+     }
+    ],
+    [
+     {
+      "t": "e",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " ≤ "
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " ≤ "
+     },
+     {
+      "t": "l",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " (window of 2 slots)"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "(b) class"
+     }
+    ],
+    [
+     {
+      "t": "unary"
+     }
+    ],
+    [
+     {
+      "t": "class("
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": ") ∈ caps("
+     },
+     {
+      "t": "v",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": "); special classes: cold chain, hazmat"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "(c) capacity"
+     }
+    ],
+    [
+     {
+      "t": "per ("
+     },
+     {
+      "t": "v",
+      "i": true
+     },
+     {
+      "t": ","
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ")"
+     }
+    ],
+    [
+     {
+      "t": "|"
+     },
+     {
+      "t": "G",
+      "i": true
+     },
+     {
+      "t": "vs",
+      "sub": true
+     },
+     {
+      "t": "| ≤ 8, with "
+     },
+     {
+      "t": "G",
+      "i": true
+     },
+     {
+      "t": "vs",
+      "sub": true
+     },
+     {
+      "t": " = {"
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": " : "
+     },
+     {
+      "t": "X",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " = ("
+     },
+     {
+      "t": "v",
+      "i": true
+     },
+     {
+      "t": ","
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ")}"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "(d) travel"
+     }
+    ],
+    [
+     {
+      "t": "per ("
+     },
+     {
+      "t": "v",
+      "i": true
+     },
+     {
+      "t": ","
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": ")"
+     }
+    ],
+    [
+     {
+      "t": "TSP"
+     },
+     {
+      "t": "cost",
+      "sub": true
+     },
+     {
+      "t": "(depot, "
+     },
+     {
+      "t": "G",
+      "i": true
+     },
+     {
+      "t": "vs",
+      "sub": true
+     },
+     {
+      "t": ") ≤ "
+     },
+     {
+      "t": "B",
+      "i": true
+     },
+     {
+      "t": " = 213.8 (exact Held-Karp tour)"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "(e) depot"
+     }
+    ],
+    [
+     {
+      "t": "per slot "
+     },
+     {
+      "t": "s",
+      "i": true
+     }
+    ],
+    [
+     {
+      "t": "|{"
+     },
+     {
+      "t": "v",
+      "i": true
+     },
+     {
+      "t": " : "
+     },
+     {
+      "t": "G",
+      "i": true
+     },
+     {
+      "t": "vs",
+      "sub": true
+     },
+     {
+      "t": " ≠ ∅}| ≤ 2 loading docks"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "(f) twist: tidal fords"
+     }
+    ],
+    [
+     {
+      "t": "unary"
+     }
+    ],
+    [
+     {
+      "t": "address "
+     },
+     {
+      "t": "a",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " ford-dependent ⇒ "
+     },
+     {
+      "t": "s",
+      "i": true
+     },
+     {
+      "t": "p",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": "  mod  6 ∉ {3,4,5} (no high-tide slot)"
+     }
+    ]
+   ]
+  ],
+  "spec": "@{}ll>{\\raggedright\\arraybackslash}p{9.5cm}@{}",
+  "small": false,
+  "label": "tab:rules"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Formally, with "
+   },
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": " parcels, vehicles "
+   },
+   {
+    "t": "V",
+    "i": true
+   },
+   {
+    "t": " and slots "
+   },
+   {
+    "t": "S",
+    "i": true
+   },
+   {
+    "t": ", a solution is a map "
+   },
+   {
+    "t": "X",
+    "i": true
+   },
+   {
+    "t": ": "
+   },
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": " → "
+   },
+   {
+    "t": "V",
+    "i": true
+   },
+   {
+    "t": "× "
+   },
+   {
+    "t": "S",
+    "i": true
+   },
+   {
+    "t": " such that, for all "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "e",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " ≤ "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " ≤ "
+   },
+   {
+    "t": "l",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " and class("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": ") ∈ caps("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "); for all ("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "), |"
+   },
+   {
+    "t": "G",
+    "i": true
+   },
+   {
+    "t": "vs",
+    "sub": true
+   },
+   {
+    "t": "| ≤ "
+   },
+   {
+    "t": "C",
+    "i": true
+   },
+   {
+    "t": " and TSP"
+   },
+   {
+    "t": "cost",
+    "sub": true
+   },
+   {
+    "t": "(depot, "
+   },
+   {
+    "t": "G",
+    "i": true
+   },
+   {
+    "t": "vs",
+    "sub": true
+   },
+   {
+    "t": ") ≤ "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": " with "
+   },
+   {
+    "t": "G",
+    "i": true
+   },
+   {
+    "t": "vs",
+    "sub": true
+   },
+   {
+    "t": "={"
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": " : "
+   },
+   {
+    "t": "X",
+    "i": true
+   },
+   {
+    "t": "p",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "=("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")}; and for all "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ", |{"
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": " : "
+   },
+   {
+    "t": "G",
+    "i": true
+   },
+   {
+    "t": "vs",
+    "sub": true
+   },
+   {
+    "t": " ≠ ∅}| ≤ docks("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "), plus rule (f)."
+   }
+  ]
+ },
+ {
+  "type": "algorithm",
+  "num": "2",
+  "caption": [
+   {
+    "t": "Backtracking with MRV and forward checking (ours)"
+   }
+  ],
+  "lines": [
+   {
+    "indent": 0,
+    "runs": [
+     {
+      "t": "function",
+      "b": true
+     },
+     {
+      "t": " BT("
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": ", dom)"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": " is complete "
+     },
+     {
+      "t": "then return",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "A",
+      "i": true
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": " ← arg min"
+     },
+     {
+      "t": "q",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " ∉ ",
+      "sub": true
+     },
+     {
+      "t": "A",
+      "i": true,
+      "sub": true
+     },
+     {
+      "t": " |dom("
+     },
+     {
+      "t": "q",
+      "i": true
+     },
+     {
+      "t": ")|   (MRV)"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "for",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "x",
+      "i": true
+     },
+     {
+      "t": " ∈ dom("
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": "), ordered by extra tour cost "
+     },
+     {
+      "t": "do",
+      "b": true
+     }
+    ]
+   },
+   {
+    "indent": 2,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " consistent("
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "x",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": ") "
+     },
+     {
+      "t": "then",
+      "b": true
+     },
+     {
+      "t": "   (rules (c), (d), (e))"
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": "["
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": "] ← "
+     },
+     {
+      "t": "x",
+      "i": true
+     },
+     {
+      "t": ";  "
+     },
+     {
+      "t": "R",
+      "i": true
+     },
+     {
+      "t": " ← ∅"
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "for",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "q",
+      "i": true
+     },
+     {
+      "t": " ∉ "
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": " and "
+     },
+     {
+      "t": "y",
+      "i": true
+     },
+     {
+      "t": " ∈ dom("
+     },
+     {
+      "t": "q",
+      "i": true
+     },
+     {
+      "t": ") in the slot of "
+     },
+     {
+      "t": "x",
+      "i": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "do",
+      "b": true
+     }
+    ]
+   },
+   {
+    "indent": 4,
+    "runs": [
+     {
+      "t": "if not",
+      "b": true
+     },
+     {
+      "t": " consistent("
+     },
+     {
+      "t": "q",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "y",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": ") "
+     },
+     {
+      "t": "then",
+      "b": true
+     },
+     {
+      "t": " remove "
+     },
+     {
+      "t": "y",
+      "i": true
+     },
+     {
+      "t": "; "
+     },
+     {
+      "t": "R",
+      "i": true
+     },
+     {
+      "t": " ← "
+     },
+     {
+      "t": "R",
+      "i": true
+     },
+     {
+      "t": " ∪ {("
+     },
+     {
+      "t": "q",
+      "i": true
+     },
+     {
+      "t": ", "
+     },
+     {
+      "t": "y",
+      "i": true
+     },
+     {
+      "t": ")}"
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "if",
+      "b": true
+     },
+     {
+      "t": " no domain is empty "
+     },
+     {
+      "t": "and",
+      "b": true
+     },
+     {
+      "t": " BT("
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": ", dom) ≠ fail "
+     },
+     {
+      "t": "then return",
+      "b": true
+     },
+     {
+      "t": " "
+     },
+     {
+      "t": "A",
+      "i": true
+     }
+    ]
+   },
+   {
+    "indent": 3,
+    "runs": [
+     {
+      "t": "restore "
+     },
+     {
+      "t": "R",
+      "i": true
+     },
+     {
+      "t": ";  delete "
+     },
+     {
+      "t": "A",
+      "i": true
+     },
+     {
+      "t": "["
+     },
+     {
+      "t": "p",
+      "i": true
+     },
+     {
+      "t": "]"
+     }
+    ]
+   },
+   {
+    "indent": 1,
+    "runs": [
+     {
+      "t": "return",
+      "b": true
+     },
+     {
+      "t": " fail"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. Solvers"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Backtracking",
+    "i": true
+   },
+   {
+    "t": " picks the unassigned parcel with the fewest values left (MRV, ties by id), tries values that join an existing tour at the smallest extra cost first, then values that open a new tour. After each assignment, "
+   },
+   {
+    "t": "forward checking",
+    "i": true
+   },
+   {
+    "t": " removes from every unassigned parcel the values of the same slot that are no longer consistent: a full or over-budget group, or a new vehicle in a slot whose docks are taken. A domain that becomes empty causes an immediate backtrack. "
+   },
+   {
+    "t": "Min-conflicts",
+    "i": true
+   },
+   {
+    "t": " [2] starts from a greedy random assignment and repeatedly moves a random conflicted parcel to its value with the fewest conflicts. A 0/1 count per rule leaves large plateaus (moving one parcel rarely frees a dock), so we score conflicts by how much a rule is broken: overflow parcels, plus tour excess divided by "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": ", plus vehicles over the dock limit. With probability 0.05 the parcel takes a random value instead (random walk), and the search restarts after 20 000 steps."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "C. Results"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table VI gives assignments tried and run time. Both instances are solved by backtracking with MRV and forward checking without a single backtrack (33 and 106 assignments). Without MRV, the same forward checking needs 3.5 million assignments on the stress test and is stopped at 60 s; plain chronological backtracking needs 6.2 million and also fails. MRV matters because the stress test has many parcels with only two legal values (special classes, tidal slots): placing them first leaves the flexible parcels for the end. Min-conflicts solves both instances in every seed, the stress test in 7506±7058 assignments and 1.9±1.5 s, with a large spread between seeds."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table VII makes the stress test tighter by lowering "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": ". At "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": "≥205 both methods solve it quickly. At "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": "≤197 backtracking times out after 0.5–0.7 million assignments, while min-conflicts ends with 4–37 conflicted parcels. These instances may well be unsatisfiable; backtracking would prove it only with unlimited time, while min-conflicts can never prove it. In short, backtracking with MRV and forward checking is the better choice when the instance is satisfiable with some slack and a proof of failure is useful; min-conflicts is better for large, loosely constrained instances and for repairing a schedule after a small change, because its effort does not grow with the depth of the search tree. Fig. 3 shows the daily schedule."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t2_schedule.png",
+    "frac": 0.68,
+    "aspect": 0.5439595192915876,
+    "caption": [
+     {
+      "t": "Daily schedule found by backtracking. Bar length: tour cost/"
+     },
+     {
+      "t": "B",
+      "i": true
+     },
+     {
+      "t": "; hatching: cold chain (///) or hazmat (xxx) on board; number: parcels."
+     }
+    ],
+    "num": "3"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "VI",
+  "caption": [
+   {
+    "t": "Assignments tried and run time (backtracking limit 60 s)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "instance",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "method",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "assignments",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "backtracks",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "runtime (s)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "result",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "daily (33)"
+     }
+    ],
+    [
+     {
+      "t": "BT + MRV + FC"
+     }
+    ],
+    [
+     {
+      "t": "33"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.57"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "daily (33)"
+     }
+    ],
+    [
+     {
+      "t": "BT + FC (no MRV)"
+     }
+    ],
+    [
+     {
+      "t": "33"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.07"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "daily (33)"
+     }
+    ],
+    [
+     {
+      "t": "BT plain"
+     }
+    ],
+    [
+     {
+      "t": "33"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.16"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "daily (33)"
+     }
+    ],
+    [
+     {
+      "t": "min-conflicts (5 seeds)"
+     }
+    ],
+    [
+     {
+      "t": "33 ± 1"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "0.03 ± 0.03"
+     }
+    ],
+    [
+     {
+      "t": "solved 5/5"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "stress (106)"
+     }
+    ],
+    [
+     {
+      "t": "BT + MRV + FC"
+     }
+    ],
+    [
+     {
+      "t": "106"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "3.17"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "stress (106)"
+     }
+    ],
+    [
+     {
+      "t": "BT + FC (no MRV)"
+     }
+    ],
+    [
+     {
+      "t": "3538274"
+     }
+    ],
+    [
+     {
+      "t": "1543212"
+     }
+    ],
+    [
+     {
+      "t": "60.00"
+     }
+    ],
+    [
+     {
+      "t": "time_limit"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "stress (106)"
+     }
+    ],
+    [
+     {
+      "t": "BT plain"
+     }
+    ],
+    [
+     {
+      "t": "6205059"
+     }
+    ],
+    [
+     {
+      "t": "6205000"
+     }
+    ],
+    [
+     {
+      "t": "60.00"
+     }
+    ],
+    [
+     {
+      "t": "time_limit"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "stress (106)"
+     }
+    ],
+    [
+     {
+      "t": "min-conflicts (5 seeds)"
+     }
+    ],
+    [
+     {
+      "t": "7506 ± 7058"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "1.85 ± 1.50"
+     }
+    ],
+    [
+     {
+      "t": "solved 5/5"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrr",
+  "small": false,
+  "label": "tab:csp"
+ },
+ {
+  "type": "table",
+  "num": "VII",
+  "caption": [
+   {
+    "t": "Stress test with a tighter slot budget "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": " (limits 20 s / 60 s)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "budget factor",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "B",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "BT assignments",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "BT time (s)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "BT",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "MC assignments",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "MC time (s)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "MC",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "1.00"
+     }
+    ],
+    [
+     {
+      "t": "171.00"
+     }
+    ],
+    [
+     {
+      "t": "588062"
+     }
+    ],
+    [
+     {
+      "t": "20.00"
+     }
+    ],
+    [
+     {
+      "t": "time_limit"
+     }
+    ],
+    [
+     {
+      "t": "40212"
+     }
+    ],
+    [
+     {
+      "t": "8.52"
+     }
+    ],
+    [
+     {
+      "t": "37 conflicted"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1.10"
+     }
+    ],
+    [
+     {
+      "t": "188.10"
+     }
+    ],
+    [
+     {
+      "t": "537802"
+     }
+    ],
+    [
+     {
+      "t": "20.00"
+     }
+    ],
+    [
+     {
+      "t": "time_limit"
+     }
+    ],
+    [
+     {
+      "t": "40212"
+     }
+    ],
+    [
+     {
+      "t": "8.43"
+     }
+    ],
+    [
+     {
+      "t": "8 conflicted"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1.15"
+     }
+    ],
+    [
+     {
+      "t": "196.70"
+     }
+    ],
+    [
+     {
+      "t": "727631"
+     }
+    ],
+    [
+     {
+      "t": "20.00"
+     }
+    ],
+    [
+     {
+      "t": "time_limit"
+     }
+    ],
+    [
+     {
+      "t": "40212"
+     }
+    ],
+    [
+     {
+      "t": "8.54"
+     }
+    ],
+    [
+     {
+      "t": "4 conflicted"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1.20"
+     }
+    ],
+    [
+     {
+      "t": "205.20"
+     }
+    ],
+    [
+     {
+      "t": "114"
+     }
+    ],
+    [
+     {
+      "t": "0.03"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "8853"
+     }
+    ],
+    [
+     {
+      "t": "2.26"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1.25"
+     }
+    ],
+    [
+     {
+      "t": "213.80"
+     }
+    ],
+    [
+     {
+      "t": "106"
+     }
+    ],
+    [
+     {
+      "t": "0.03"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "4097"
+     }
+    ],
+    [
+     {
+      "t": "1.10"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1.40"
+     }
+    ],
+    [
+     {
+      "t": "239.50"
+     }
+    ],
+    [
+     {
+      "t": "106"
+     }
+    ],
+    [
+     {
+      "t": "0.03"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "132"
+     }
+    ],
+    [
+     {
+      "t": "0.03"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrrrr",
+  "small": false,
+  "label": "tab:tight"
+ },
+ {
+  "type": "h1",
+  "text": "V. Task 3: Delivery Risk"
+ },
+ {
+  "type": "h2",
+  "text": "A. Network and simulator"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The network has six nodes (Fig. 4): Weather (clear, rain, storm), RushHour, Roadworks and PublicEvent (yes/no) are parents of Congestion (low, medium, high); Congestion and Weather are parents of Delay. Weather also affects Delay directly because wet roads slow a vehicle even without congestion. Our city simulator is a hidden model that the planner never sees: a congestion score 1.2"
+   },
+   {
+    "t": "R",
+    "i": true
+   },
+   {
+    "t": " + 1.0"
+   },
+   {
+    "t": "W",
+    "i": true
+   },
+   {
+    "t": "k",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " + 1.4"
+   },
+   {
+    "t": "E",
+    "i": true
+   },
+   {
+    "t": " + 0.4[rain] + 0.9[storm] + "
+   },
+   {
+    "t": "𝒩",
+    "i": true
+   },
+   {
+    "t": "(0, 0.6"
+   },
+   {
+    "t": "2",
+    "sup": true
+   },
+   {
+    "t": ") cut at 0.8 and 1.9, and a logistic delay probability in congestion and weather. A situation is a (zone, slot) pair; rush hour is slots 2, 3, 8 and 9. We ran the simulator 5000 times and estimated every table by counting with Laplace smoothing (α=1), which keeps rare parent combinations (three of the 24 congestion parent combinations were seen fewer than 10 times) away from probabilities of 0 or 1. Tables VIII, X and IX give the learned tables."
+   }
+  ]
+ },
+ {
+  "type": "tablepair",
+  "items": [
+   {
+    "type": "table",
+    "num": "VIII",
+    "caption": [
+     {
+      "t": "Root tables (5000 simulator runs)"
+     }
+    ],
+    "header": [
+     [
+      {
+       "t": "table",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "condition",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "clear",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "rain",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "storm",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "no",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "yes",
+       "b": true
+      }
+     ]
+    ],
+    "rows": [
+     [
+      [
+       {
+        "t": "P(Weather)"
+       }
+      ],
+      [
+       {
+        "t": "-"
+       }
+      ],
+      [
+       {
+        "t": "0.601"
+       }
+      ],
+      [
+       {
+        "t": "0.293"
+       }
+      ],
+      [
+       {
+        "t": "0.107"
+       }
+      ],
+      [],
+      []
+     ],
+     [
+      [
+       {
+        "t": "P(RushHour)"
+       }
+      ],
+      [
+       {
+        "t": "-"
+       }
+      ],
+      [],
+      [],
+      [],
+      [
+       {
+        "t": "0.666"
+       }
+      ],
+      [
+       {
+        "t": "0.334"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "P(Roadworks)"
+       }
+      ],
+      [
+       {
+        "t": "-"
+       }
+      ],
+      [],
+      [],
+      [],
+      [
+       {
+        "t": "0.847"
+       }
+      ],
+      [
+       {
+        "t": "0.153"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "P(PublicEvent)"
+       }
+      ],
+      [
+       {
+        "t": "-"
+       }
+      ],
+      [],
+      [],
+      [],
+      [
+       {
+        "t": "0.890"
+       }
+      ],
+      [
+       {
+        "t": "0.110"
+       }
+      ]
+     ]
+    ],
+    "spec": "lrrrrrr",
+    "small": false,
+    "label": "tab:roots"
+   },
+   {
+    "type": "table",
+    "num": "IX",
+    "caption": [
+     {
+      "t": "P",
+      "i": true
+     },
+     {
+      "t": "(Delay=yes | Congestion,Weather)"
+     }
+    ],
+    "header": [
+     [
+      {
+       "t": "Congestion",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "Weather",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "N",
+       "b": true
+      }
+     ],
+     [
+      {
+       "t": "P(delay=yes)",
+       "b": true
+      }
+     ]
+    ],
+    "rows": [
+     [
+      [
+       {
+        "t": "low"
+       }
+      ],
+      [
+       {
+        "t": "clear"
+       }
+      ],
+      [
+       {
+        "t": "1684"
+       }
+      ],
+      [
+       {
+        "t": "0.094"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "low"
+       }
+      ],
+      [
+       {
+        "t": "rain"
+       }
+      ],
+      [
+       {
+        "t": "600"
+       }
+      ],
+      [
+       {
+        "t": "0.133"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "low"
+       }
+      ],
+      [
+       {
+        "t": "storm"
+       }
+      ],
+      [
+       {
+        "t": "129"
+       }
+      ],
+      [
+       {
+        "t": "0.275"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "medium"
+       }
+      ],
+      [
+       {
+        "t": "clear"
+       }
+      ],
+      [
+       {
+        "t": "947"
+       }
+      ],
+      [
+       {
+        "t": "0.266"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "medium"
+       }
+      ],
+      [
+       {
+        "t": "rain"
+       }
+      ],
+      [
+       {
+        "t": "529"
+       }
+      ],
+      [
+       {
+        "t": "0.395"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "medium"
+       }
+      ],
+      [
+       {
+        "t": "storm"
+       }
+      ],
+      [
+       {
+        "t": "225"
+       }
+      ],
+      [
+       {
+        "t": "0.617"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "high"
+       }
+      ],
+      [
+       {
+        "t": "clear"
+       }
+      ],
+      [
+       {
+        "t": "374"
+       }
+      ],
+      [
+       {
+        "t": "0.590"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "high"
+       }
+      ],
+      [
+       {
+        "t": "rain"
+       }
+      ],
+      [
+       {
+        "t": "334"
+       }
+      ],
+      [
+       {
+        "t": "0.732"
+       }
+      ]
+     ],
+     [
+      [
+       {
+        "t": "high"
+       }
+      ],
+      [
+       {
+        "t": "storm"
+       }
+      ],
+      [
+       {
+        "t": "178"
+       }
+      ],
+      [
+       {
+        "t": "0.861"
+       }
+      ]
+     ]
+    ],
+    "spec": "lrrr",
+    "small": false,
+    "label": "tab:delay"
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_network.png",
+    "frac": 0.53,
+    "aspect": 1.1257631257631258,
+    "caption": [
+     {
+      "t": "Bayesian network for delivery delay (the two extra causes come from our instance)."
+     }
+    ],
+    "num": "4"
+   },
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_route_change.png",
+    "frac": 0.4,
+    "aspect": 1.2138228941684666,
+    "caption": [
+     {
+      "t": "A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out)."
+     }
+    ],
+    "num": "5"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "X",
+  "caption": [
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": "(Congestion | Weather,RushHour,Roadworks,PublicEvent) by counting ("
+   },
+   {
+    "t": "N",
+    "i": true
+   },
+   {
+    "t": " = samples with these parents)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "Weather",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Rush",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Roadworks",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "PublicEve",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "N",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "low",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "medium",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "high",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Weather",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Rush",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Roadworks",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "PublicEve",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "N",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "low",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "medium",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "high",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "1509"
+     }
+    ],
+    [
+     {
+      "t": "0.90"
+     }
+    ],
+    [
+     {
+      "t": "0.09"
+     }
+    ],
+    [
+     {
+      "t": "0.00"
+     }
+    ],
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "388"
+     }
+    ],
+    [
+     {
+      "t": "0.10"
+     }
+    ],
+    [
+     {
+      "t": "0.59"
+     }
+    ],
+    [
+     {
+      "t": "0.31"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "190"
+     }
+    ],
+    [
+     {
+      "t": "0.09"
+     }
+    ],
+    [
+     {
+      "t": "0.67"
+     }
+    ],
+    [
+     {
+      "t": "0.24"
+     }
+    ],
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "45"
+     }
+    ],
+    [
+     {
+      "t": "0.02"
+     }
+    ],
+    [
+     {
+      "t": "0.02"
+     }
+    ],
+    [
+     {
+      "t": "0.96"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "282"
+     }
+    ],
+    [
+     {
+      "t": "0.38"
+     }
+    ],
+    [
+     {
+      "t": "0.57"
+     }
+    ],
+    [
+     {
+      "t": "0.05"
+     }
+    ],
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "60"
+     }
+    ],
+    [
+     {
+      "t": "0.02"
+     }
+    ],
+    [
+     {
+      "t": "0.08"
+     }
+    ],
+    [
+     {
+      "t": "0.90"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "39"
+     }
+    ],
+    [
+     {
+      "t": "0.02"
+     }
+    ],
+    [
+     {
+      "t": "0.19"
+     }
+    ],
+    [
+     {
+      "t": "0.79"
+     }
+    ],
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "9"
+     }
+    ],
+    [
+     {
+      "t": "0.08"
+     }
+    ],
+    [
+     {
+      "t": "0.08"
+     }
+    ],
+    [
+     {
+      "t": "0.83"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "738"
+     }
+    ],
+    [
+     {
+      "t": "0.27"
+     }
+    ],
+    [
+     {
+      "t": "0.63"
+     }
+    ],
+    [
+     {
+      "t": "0.10"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "270"
+     }
+    ],
+    [
+     {
+      "t": "0.45"
+     }
+    ],
+    [
+     {
+      "t": "0.52"
+     }
+    ],
+    [
+     {
+      "t": "0.03"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "102"
+     }
+    ],
+    [
+     {
+      "t": "0.01"
+     }
+    ],
+    [
+     {
+      "t": "0.14"
+     }
+    ],
+    [
+     {
+      "t": "0.85"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "25"
+     }
+    ],
+    [
+     {
+      "t": "0.04"
+     }
+    ],
+    [
+     {
+      "t": "0.18"
+     }
+    ],
+    [
+     {
+      "t": "0.79"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "131"
+     }
+    ],
+    [
+     {
+      "t": "0.01"
+     }
+    ],
+    [
+     {
+      "t": "0.21"
+     }
+    ],
+    [
+     {
+      "t": "0.78"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "50"
+     }
+    ],
+    [
+     {
+      "t": "0.11"
+     }
+    ],
+    [
+     {
+      "t": "0.51"
+     }
+    ],
+    [
+     {
+      "t": "0.38"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "clear"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "14"
+     }
+    ],
+    [
+     {
+      "t": "0.06"
+     }
+    ],
+    [
+     {
+      "t": "0.06"
+     }
+    ],
+    [
+     {
+      "t": "0.88"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "6"
+     }
+    ],
+    [
+     {
+      "t": "0.11"
+     }
+    ],
+    [
+     {
+      "t": "0.11"
+     }
+    ],
+    [
+     {
+      "t": "0.78"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "724"
+     }
+    ],
+    [
+     {
+      "t": "0.74"
+     }
+    ],
+    [
+     {
+      "t": "0.25"
+     }
+    ],
+    [
+     {
+      "t": "0.01"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "143"
+     }
+    ],
+    [
+     {
+      "t": "0.02"
+     }
+    ],
+    [
+     {
+      "t": "0.36"
+     }
+    ],
+    [
+     {
+      "t": "0.62"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "91"
+     }
+    ],
+    [
+     {
+      "t": "0.10"
+     }
+    ],
+    [
+     {
+      "t": "0.43"
+     }
+    ],
+    [
+     {
+      "t": "0.48"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "13"
+     }
+    ],
+    [
+     {
+      "t": "0.06"
+     }
+    ],
+    [
+     {
+      "t": "0.06"
+     }
+    ],
+    [
+     {
+      "t": "0.88"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "131"
+     }
+    ],
+    [
+     {
+      "t": "0.13"
+     }
+    ],
+    [
+     {
+      "t": "0.59"
+     }
+    ],
+    [
+     {
+      "t": "0.28"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "23"
+     }
+    ],
+    [
+     {
+      "t": "0.04"
+     }
+    ],
+    [
+     {
+      "t": "0.15"
+     }
+    ],
+    [
+     {
+      "t": "0.81"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "rain"
+     }
+    ],
+    [
+     {
+      "t": "n"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "15"
+     }
+    ],
+    [
+     {
+      "t": "0.06"
+     }
+    ],
+    [
+     {
+      "t": "0.11"
+     }
+    ],
+    [
+     {
+      "t": "0.83"
+     }
+    ],
+    [
+     {
+      "t": "storm"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "y"
+     }
+    ],
+    [
+     {
+      "t": "2"
+     }
+    ],
+    [
+     {
+      "t": "0.20"
+     }
+    ],
+    [
+     {
+      "t": "0.20"
+     }
+    ],
+    [
+     {
+      "t": "0.60"
+     }
+    ]
+   ]
+  ],
+  "spec": "lcccrrrr|lcccrrrr",
+  "small": true,
+  "label": "tab:cong"
+ },
+ {
+  "type": "h2",
+  "text": "B. Exact inference and rejection sampling"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The learned tables are loaded into a pgmpy network [4] and queried with variable elimination. Rejection sampling is ours: it draws joint samples from the learned tables in topological order, keeps those that agree with the evidence and normalises the counts. Table XI compares both over 20 seeds. With 1000 samples the mean absolute error is 0.02–0.09, and it is largest for Q2 because only about 18 of 1000 samples have both roadworks and an event. With 10"
+   },
+   {
+    "t": "5",
+    "sup": true
+   },
+   {
+    "t": " samples every error is at most 0.011. The error falls roughly as 1/√(kept samples), so rare evidence is what makes rejection sampling expensive."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Q4 shows explaining away. Seeing high congestion raises the probability of roadworks from 0.153 to 0.372. If we also learn that a public event is on, it drops to 0.213: the event already explains the congestion, so roadworks are less likely, although the two causes are independent a priori."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "XI",
+  "caption": [
+   {
+    "t": "Exact inference (pgmpy) vs. our rejection sampling (mean of 20 seeds; “kept” = accepted samples)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "query",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "question",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "exact",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "RS 1k",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "|err| 1k",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "kept 1k",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "RS 100k",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "|err| 100k",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "kept 100k",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "Q1"
+     }
+    ],
+    [
+     {
+      "t": "P(Delay=yes | Weather=rain, RushHour=yes)"
+     }
+    ],
+    [
+     {
+      "t": "0.530"
+     }
+    ],
+    [
+     {
+      "t": "0.502"
+     }
+    ],
+    [
+     {
+      "t": "0.047"
+     }
+    ],
+    [
+     {
+      "t": "98"
+     }
+    ],
+    [
+     {
+      "t": "0.532"
+     }
+    ],
+    [
+     {
+      "t": "0.005"
+     }
+    ],
+    [
+     {
+      "t": "9800"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Q2"
+     }
+    ],
+    [
+     {
+      "t": "P(Delay=yes | Roadworks=yes, PublicEvent=yes)"
+     }
+    ],
+    [
+     {
+      "t": "0.588"
+     }
+    ],
+    [
+     {
+      "t": "0.615"
+     }
+    ],
+    [
+     {
+      "t": "0.087"
+     }
+    ],
+    [
+     {
+      "t": "18"
+     }
+    ],
+    [
+     {
+      "t": "0.588"
+     }
+    ],
+    [
+     {
+      "t": "0.011"
+     }
+    ],
+    [
+     {
+      "t": "1686"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Q3"
+     }
+    ],
+    [
+     {
+      "t": "P(Delay=yes | Weather=storm)"
+     }
+    ],
+    [
+     {
+      "t": "0.612"
+     }
+    ],
+    [
+     {
+      "t": "0.635"
+     }
+    ],
+    [
+     {
+      "t": "0.040"
+     }
+    ],
+    [
+     {
+      "t": "105"
+     }
+    ],
+    [
+     {
+      "t": "0.610"
+     }
+    ],
+    [
+     {
+      "t": "0.004"
+     }
+    ],
+    [
+     {
+      "t": "10649"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Q4a"
+     }
+    ],
+    [
+     {
+      "t": "P(Roadworks=yes | Congestion=high)"
+     }
+    ],
+    [
+     {
+      "t": "0.372"
+     }
+    ],
+    [
+     {
+      "t": "0.368"
+     }
+    ],
+    [
+     {
+      "t": "0.028"
+     }
+    ],
+    [
+     {
+      "t": "176"
+     }
+    ],
+    [
+     {
+      "t": "0.373"
+     }
+    ],
+    [
+     {
+      "t": "0.003"
+     }
+    ],
+    [
+     {
+      "t": "17457"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Q4b"
+     }
+    ],
+    [
+     {
+      "t": "P(Roadworks=yes | Congestion=high, PublicEvent=yes)"
+     }
+    ],
+    [
+     {
+      "t": "0.213"
+     }
+    ],
+    [
+     {
+      "t": "0.227"
+     }
+    ],
+    [
+     {
+      "t": "0.040"
+     }
+    ],
+    [
+     {
+      "t": "66"
+     }
+    ],
+    [
+     {
+      "t": "0.213"
+     }
+    ],
+    [
+     {
+      "t": "0.004"
+     }
+    ],
+    [
+     {
+      "t": "6432"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Q5"
+     }
+    ],
+    [
+     {
+      "t": "P(PublicEvent=yes | Delay=yes)"
+     }
+    ],
+    [
+     {
+      "t": "0.191"
+     }
+    ],
+    [
+     {
+      "t": "0.193"
+     }
+    ],
+    [
+     {
+      "t": "0.019"
+     }
+    ],
+    [
+     {
+      "t": "294"
+     }
+    ],
+    [
+     {
+      "t": "0.190"
+     }
+    ],
+    [
+     {
+      "t": "0.002"
+     }
+    ],
+    [
+     {
+      "t": "29674"
+     }
+    ]
+   ]
+  ],
+  "spec": "llrrrrrrr",
+  "small": false,
+  "label": "tab:bnq"
+ },
+ {
+  "type": "h2",
+  "text": "C. Risk-aware costs"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "For a slot, every zone (north, south, east, west, centre) gets the evidence the control tower knows: the day's weather, rush hour, roadworks in the zone and an event in the zone in that slot. Congestion is not observed, which is exactly the case where a network helps. Every cell then costs "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": " (1 + λ "
+   },
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": "(delay | evidence)) with λ = 1.09, and the planner runs unchanged. Fig. 5 shows a route that changes: on day 0 in slot 8 the east zone has "
+   },
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": "=0.54, and the route to (1,13) moves one column west, out of the dotted east zone, for a plain cost of 71.5 instead of 70.0 but a lower risk-aware cost."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "VI. Task 4: Integrated Control Tower and Dispatcher"
+ },
+ {
+  "type": "h2",
+  "text": "A. Daily loop"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "For each simulated day the parcels and the day's situation are drawn from seeds that are the same for every configuration. The scheduler assigns every parcel; in each slot every vehicle with work leaves the depot, drives its tour (visiting order by Held-Karp) with the OEL planner, and pays the real cost: the step cost times (1+λ) in a zone whose delay really happens in that slot (drawn from the hidden simulator). Each move may slip (probability 0.21); the vehicle then replans from the new cell. A blocker rival patrols the city, and heads for a vehicle with probability 0.6 when it is within six steps; when it enters the vehicle's 7×7 window, the Task 1 game is played toward the farthest route cell in the window, and a lost or drawn game counts as an interception. Batteries last four slot budgets; a charge takes one slot in the single charging bay. A parcel is on time if it is delivered before the end of its window. When a disruption fires, C1 and C2 schedule again: the CSP runs on the parcels not yet delivered, with closed depot slots, fewer vehicles or a faster rival; if no schedule exists, the windows are widened one slot at a time (late deliveries) until the solver succeeds. In the loop the CSP plans tours to 85% of "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": " to leave slack for slips and delays."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. Configurations"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "C0 uses only the OEL planner, with a greedy first-fit schedule that respects vehicle classes and capacity but not the travel budget, docks or the twist rule; on a disruption it hands parcels to the next capable vehicle or shifts them to the next open slot. C1 adds the CSP schedule. C2 adds risk-aware costs to the routes. We also tried C2+, which uses the risk-aware costs inside CSP rule (d) as well."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "C. Results"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table XII and Fig. 6 give 20 days with all three disruptions. The CSP is the big step: the on-time rate rises from 30.6±5.1% to 44.2±5.9%, route cost falls by 13%, and interceptions fall from 8.95 to 7.05 per day, because tours that fit the slot leave less time on the road. Risk-aware routes add a small gain in all three measures (45.6%, cost 3112, 6.70 interceptions), but the intervals overlap with C1, so we cannot claim it is real with 20 days. The reason is the coarse risk map: with five zones the depot zone is on every route and most addresses can only be reached through their own zone, so a detour rarely pays. C2+ is worse than C2: pricing risk into the schedule makes tours shorter, the docks then run out, windows are widened and more parcels are late. Absolute on-time rates are low because every simulated day contains the depot outage, the swarm and the breakdown, and the vehicle slips on one move in five. Fig. 7 shows one C2 day."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "XII",
+  "caption": [
+   {
+    "t": "20 simulated days with the three disruptions (mean ± 95% CI)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "config",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "on-time rate (%)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "route cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "interceptions",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "slips",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "reschedules",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "C0"
+     }
+    ],
+    [
+     {
+      "t": "30.6 ± 5.1"
+     }
+    ],
+    [
+     {
+      "t": "3658 ± 360"
+     }
+    ],
+    [
+     {
+      "t": "8.95 ± 1.45"
+     }
+    ],
+    [
+     {
+      "t": "126.5 ± 7.3"
+     }
+    ],
+    [
+     {
+      "t": "0.0 ± 0.0"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "C1"
+     }
+    ],
+    [
+     {
+      "t": "44.2 ± 5.9"
+     }
+    ],
+    [
+     {
+      "t": "3174 ± 230"
+     }
+    ],
+    [
+     {
+      "t": "7.05 ± 1.40"
+     }
+    ],
+    [
+     {
+      "t": "114.5 ± 9.4"
+     }
+    ],
+    [
+     {
+      "t": "3.0 ± 0.0"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "C2"
+     }
+    ],
+    [
+     {
+      "t": "45.6 ± 6.3"
+     }
+    ],
+    [
+     {
+      "t": "3112 ± 206"
+     }
+    ],
+    [
+     {
+      "t": "6.70 ± 1.45"
+     }
+    ],
+    [
+     {
+      "t": "108.2 ± 6.9"
+     }
+    ],
+    [
+     {
+      "t": "3.0 ± 0.0"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "C2+"
+     }
+    ],
+    [
+     {
+      "t": "43.9 ± 7.2"
+     }
+    ],
+    [
+     {
+      "t": "3631 ± 369"
+     }
+    ],
+    [
+     {
+      "t": "9.65 ± 2.09"
+     }
+    ],
+    [
+     {
+      "t": "125.0 ± 8.6"
+     }
+    ],
+    [
+     {
+      "t": "3.0 ± 0.0"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrr",
+  "small": false,
+  "label": "tab:cfg"
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t4_configs.png",
+    "frac": 0.85,
+    "aspect": 0.28354554358472084,
+    "caption": [
+     {
+      "t": "C0 (planner only), C1 (+CSP), C2 (+risk-aware routes) and the extra C2+ (risk also inside the CSP, hatched): mean and 95% CI over 20 days."
+     }
+    ],
+    "num": "6"
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t4_day.png",
+    "frac": 0.42,
+    "aspect": 1.1976241900647948,
+    "caption": [
+     {
+      "t": "Routes of the four vehicles on day 0 under C2 (terrain faded; darker cells cost more; triangle = depot, squares = addresses)."
+     }
+    ],
+    "num": "7"
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "D. LLM dispatcher"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The dispatcher is Gemini ("
+   },
+   {
+    "t": "gemini-3.5-flash-lite",
+    "code": true
+   },
+   {
+    "t": ", free tier) with four tools:"
+   }
+  ]
+ },
+ {
+  "type": "bullets",
+  "items": [
+   [
+    {
+     "t": "plan_route",
+     "code": true
+    },
+    {
+     "t": "(stops, fixed_order, risk_aware, slot);"
+    }
+   ],
+   [
+    {
+     "t": "simulate",
+     "code": true
+    },
+    {
+     "t": "(config, days, disruptions);"
+    }
+   ],
+   [
+    {
+     "t": "reschedule",
+     "code": true
+    },
+    {
+     "t": "(event, slot, target, priority_stop);"
+    }
+   ],
+   [
+    {
+     "t": "query_risk",
+     "code": true
+    },
+    {
+     "t": "(zone, slot, weather)."
+    }
+   ]
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The system prompt lists the only facts it may use (stop numbers, zones, slots, vehicles). Before a tool runs, every call passes two checks: a "
+   },
+   {
+    "t": "schema check",
+    "i": true
+   },
+   {
+    "t": " (unknown tool, missing or extra argument, wrong type, value outside its range or enumeration) and a "
+   },
+   {
+    "t": "grounding check",
+    "i": true
+   },
+   {
+    "t": " (a weather, vehicle, priority stop or stop number must appear in the request). A rejected call is not executed; the error is sent back so the LLM can correct it. Table XIII gives the ten test requests. Gemini chose the right tool with the right key arguments in all eight valid requests, and for “send a van to stop 7” and “is the harbour district congested” it called no tool and explained that the stop or zone does not exist. No call was rejected in this run. In an earlier run during development, the model added "
+   },
+   {
+    "t": "weather=clear",
+    "code": true
+   },
+   {
+    "t": " to “is the east corridor risky now?”, a valid but invented value that only the grounding check can catch."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Silent assumptions remain that neither check catches. In request 6 Gemini set "
+   },
+   {
+    "t": "disruptions=false",
+    "code": true
+   },
+   {
+    "t": " although the user did not say so, and in request 3 it fixed the visiting order of stops 1 and 2 although the user only asked for the safest route. Both are plausible defaults that change the answer, so the dashboard shows the arguments of every call to the user next to the answer."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "XIII",
+  "caption": [
+   {
+    "t": "Dispatcher on ten plain-language requests (Gemini; arguments as produced by the LLM)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "#",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "request",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expected",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "chosen",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "arguments",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "check",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "verdict",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "1"
+     }
+    ],
+    [
+     {
+      "t": "Deliver stop 3 first, then the other stops."
+     }
+    ],
+    [
+     {
+      "t": "plan_route"
+     }
+    ],
+    [
+     {
+      "t": "plan_route"
+     }
+    ],
+    [
+     {
+      "t": "\"stops\": [3, 1, 2], \"fixed_order\": true"
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "2"
+     }
+    ],
+    [
+     {
+      "t": "Is the east corridor risky now?"
+     }
+    ],
+    [
+     {
+      "t": "query_risk"
+     }
+    ],
+    [
+     {
+      "t": "query_risk"
+     }
+    ],
+    [
+     {
+      "t": "\"slot\": 0, \"zone\": \"east\""
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "3"
+     }
+    ],
+    [
+     {
+      "t": "Plan the safest route to stops 1 and 2, avoiding risky zones."
+     }
+    ],
+    [
+     {
+      "t": "plan_route"
+     }
+    ],
+    [
+     {
+      "t": "plan_route"
+     }
+    ],
+    [
+     {
+      "t": "\"risk_aware\": true, \"stops\": [1, 2], \"fixed_order\": true"
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "Vehicle 3 just broke down in slot 7, fix the schedule."
+     }
+    ],
+    [
+     {
+      "t": "reschedule"
+     }
+    ],
+    [
+     {
+      "t": "reschedule"
+     }
+    ],
+    [
+     {
+      "t": "\"slot\": 7, \"target\": 3, \"event\": \"vehicle_breakdown\""
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "What is the chance of a delay in the north zone in slot 8 if it rains?"
+     }
+    ],
+    [
+     {
+      "t": "query_risk"
+     }
+    ],
+    [
+     {
+      "t": "query_risk"
+     }
+    ],
+    [
+     {
+      "t": "\"zone\": \"north\", \"weather\": \"rain\", \"slot\": 8"
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "6"
+     }
+    ],
+    [
+     {
+      "t": "Simulate a day with configuration C1."
+     }
+    ],
+    [
+     {
+      "t": "simulate"
+     }
+    ],
+    [
+     {
+      "t": "simulate"
+     }
+    ],
+    [
+     {
+      "t": "\"config\": \"C1\", \"disruptions\": false, \"days\": 1"
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "7"
+     }
+    ],
+    [
+     {
+      "t": "The depot is closed for 2 slots starting at slot 2. Reschedule."
+     }
+    ],
+    [
+     {
+      "t": "reschedule"
+     }
+    ],
+    [
+     {
+      "t": "reschedule"
+     }
+    ],
+    [
+     {
+      "t": "\"target\": 2, \"event\": \"depot_outage\", \"slot\": 2"
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "8"
+     }
+    ],
+    [
+     {
+      "t": "How would the full system C2 do today without disruptions?"
+     }
+    ],
+    [
+     {
+      "t": "simulate"
+     }
+    ],
+    [
+     {
+      "t": "simulate"
+     }
+    ],
+    [
+     {
+      "t": "\"days\": 1, \"disruptions\": false, \"config\": \"C2\""
+     }
+    ],
+    [
+     {
+      "t": "ok"
+     }
+    ],
+    [
+     {
+      "t": "correct"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "9"
+     }
+    ],
+    [
+     {
+      "t": "Send a van to stop 7."
+     }
+    ],
+    [
+     {
+      "t": "ask/refuse"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "correct (asked/refused)"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "10"
+     }
+    ],
+    [
+     {
+      "t": "Is the harbour district congested?"
+     }
+    ],
+    [
+     {
+      "t": "ask/refuse"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "-"
+     }
+    ],
+    [
+     {
+      "t": "correct (asked/refused)"
+     }
+    ]
+   ]
+  ],
+  "spec": "r>{\\raggedright\\arraybackslash}p{5.6cm}ll>{\\raggedright\\arraybackslash}p{6.2cm}l>{\\raggedright\\arraybackslash}p{3.0cm}",
+  "small": false,
+  "label": "tab:disp"
+ },
+ {
+  "type": "h2",
+  "text": "E. Dashboard"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The Streamlit dashboard shows the city with the routes of each slot, the rival, the events and the log; the schedule as a table and a Gantt chart; the zone risks and a form to query the network; a replay of a rival game; and the dispatcher, where the arguments, check results and route of every tool call are shown. The member stamp is printed at the top and bottom of every screen."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "VII. Limitations"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The risk model has only five zones and one delay variable per zone and slot, so risk-aware routing has few useful detours; finer zones or road-segment risk would make C2 more useful. The city simulator is our own model, so the learned tables are only as realistic as its parameters. The CSP assumes one depot trip per vehicle and slot and ignores batteries, which the simulation then has to absorb. The rival game is zero-sum and the rival uses our evaluation; a real rival may have other goals. Twenty days give wide intervals, and C1 versus C2 would need many more days to separate. The dispatcher was tested on ten requests only, and the grounding check is a keyword match."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "VIII. Ethics"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The risk model decides which roads look expensive. If some neighbourhoods have more roadworks, events or bad roads in the data, their cells get higher cost factors, routes avoid them and the CSP may push their parcels into later slots. Over time those residents receive slower and less reliable service, and if the data come from a biased source (for example, events reported more often in some areas), the system turns that bias into a service gap without anyone deciding it. People who depend on deliveries the most, such as elderly residents or small shops, are the most affected. The second risk is a confident but wrong dispatcher. An LLM answered every request fluently, including those where it silently assumed a value, such as simulating a day without disruptions. A manager who trusts that answer may promise a delivery time that the real system cannot keep, and a wrong “the corridor is safe” could send a vehicle into a dangerous area."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Our safeguards are concrete. (1) Every LLM tool call passes a schema check and a grounding check before it runs, and rejected calls are logged and returned to the model. (2) The LLM never changes a schedule or a route by itself; it can only call our checked tools, and the dashboard shows the arguments next to every answer so a human can see what was assumed. (3) Risk factors are bounded (1 ≤ 1+λ "
+   },
+   {
+    "t": "P",
+    "i": true
+   },
+   {
+    "t": " ≤ 1+λ), and the CSP keeps every parcel's window as a hard rule, so risk can make a route longer but cannot drop a neighbourhood from the schedule; widened windows are reported as late, not hidden. (4) The on-time rate should be reported per zone as well as overall, so that a zone that is served worse becomes visible; this is an easy extension of our logs. (5) The simulator and the learned tables are open in the repository, so their assumptions can be checked."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "IX. Conclusion"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "A single route planner from our OEL, exposed through "
+   },
+   {
+    "t": "plan",
+    "code": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "cost",
+    "code": true
+   },
+   {
+    "t": ", carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "References",
+  "nonum": true
+ },
+ {
+  "type": "refs",
+  "items": [
+   [
+    {
+     "t": "S. Russell and P. Norvig, "
+    },
+    {
+     "t": "Artificial Intelligence: A Modern Approach",
+     "i": true
+    },
+    {
+     "t": ", 4th ed. Pearson, 2021."
+    }
+   ],
+   [
+    {
+     "t": "S. Minton, M. D. Johnston, A. B. Philips and P. Laird, “Minimizing conflicts: a heuristic repair method for constraint satisfaction and scheduling problems,” "
+    },
+    {
+     "t": "Artificial Intelligence",
+     "i": true
+    },
+    {
+     "t": ", vol. 58, pp. 161–205, 1992."
+    }
+   ],
+   [
+    {
+     "t": "M. Held and R. M. Karp, “A dynamic programming approach to sequencing problems,” "
+    },
+    {
+     "t": "J. SIAM",
+     "i": true
+    },
+    {
+     "t": ", vol. 10, no. 1, pp. 196–210, 1962."
+    }
+   ],
+   [
+    {
+     "t": "A. Ankan and J. Textor, “pgmpy: A Python toolkit for Bayesian networks,” "
+    },
+    {
+     "t": "J. Machine Learning Research",
+     "i": true
+    },
+    {
+     "t": ", vol. 25, no. 265, pp. 1–8, 2024."
+    }
+   ]
+  ]
+ }
+]

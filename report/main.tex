@@ -34,7 +34,7 @@
 
 \begin{document}
 
-\title{A Smart City Delivery Control Tower: Adversarial Search, Fleet Scheduling, Bayesian Risk and an LLM Dispatcher on One OEL Planner}
+\title{A Smart City Delivery Control Tower Integrating Adversarial Search, Constraint-Based Fleet Scheduling, Bayesian Risk Estimation and an LLM Dispatcher}
 
 \author{\IEEEauthorblockN{Amna Siddiqui (503743), Faiza Ilyas (506156), M.\ Abdullah (505231)}
 \IEEEauthorblockA{CS-370 Artificial Intelligence -- Semester Project\\
@@ -206,6 +206,13 @@ Table~\ref{tab:csp} gives assignments tried and run time. Both instances are sol
 
 Table~\ref{tab:tight} makes the stress test tighter by lowering $B$. At $B\ge205$ both methods solve it quickly. At $B\le197$ backtracking times out after 0.5--0.7 million assignments, while min-conflicts ends with 4--37 conflicted parcels. These instances may well be unsatisfiable; backtracking would prove it only with unlimited time, while min-conflicts can never prove it. In short, backtracking with MRV and forward checking is the better choice when the instance is satisfiable with some slack and a proof of failure is useful; min-conflicts is better for large, loosely constrained instances and for repairing a schedule after a small change, because its effort does not grow with the depth of the search tree. Fig.~\ref{fig:sched} shows the daily schedule.
 
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.68\linewidth]{fig_t2_schedule.pdf}
+\caption{Daily schedule found by backtracking. Bar length: tour cost$/B$; hatching: cold chain (///) or hazmat (xxx) on board; number: parcels.}
+\label{fig:sched}
+\end{figure}
+
 \begin{table}[!htbp]
 \centering
 \caption{Assignments tried and run time (backtracking limit 60\,s)}
@@ -223,30 +230,11 @@ Table~\ref{tab:tight} makes the stress test tighter by lowering $B$. At $B\ge205
 \end{table}
 
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.75\linewidth]{fig_t2_schedule.pdf}
-\caption{Daily schedule found by backtracking. Bar length: tour cost$/B$; hatching: cold chain (///) or hazmat (xxx) on board; number: parcels.}
-\label{fig:sched}
-\end{figure}
+
 
 \section{Task 3: Delivery Risk}
 \subsection{Network and simulator}
 The network has six nodes (Fig.~\ref{fig:bn}): Weather (clear, rain, storm), RushHour, Roadworks and PublicEvent (yes/no) are parents of Congestion (low, medium, high); Congestion and Weather are parents of Delay. Weather also affects Delay directly because wet roads slow a vehicle even without congestion. Our city simulator is a hidden model that the planner never sees: a congestion score $1.2R + 1.0W_k + 1.4E + 0.4[\text{rain}] + 0.9[\text{storm}] + \mathcal{N}(0, 0.6^2)$ cut at 0.8 and 1.9, and a logistic delay probability in congestion and weather. A situation is a (zone, slot) pair; rush hour is slots 2, 3, 8 and 9. We ran the simulator 5000 times and estimated every table by counting with Laplace smoothing ($\alpha=1$), which keeps rare parent combinations (three of the 24 congestion parent combinations were seen fewer than 10 times) away from probabilities of 0 or 1. Tables~\ref{tab:roots}, \ref{tab:cong} and~\ref{tab:delay} give the learned tables.
-
-\begin{figure}[!htbp]
-\centering
-\begin{minipage}[b]{0.53\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_t3_network.pdf}
-\caption{Bayesian network for delivery delay (the two extra causes come from our instance).}
-\label{fig:bn}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_t3_route_change.pdf}
-\caption{A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out).}
-\label{fig:route}
-\end{minipage}
-\end{figure}
 
 \begin{table}[!htbp]
 \centering
@@ -263,6 +251,22 @@ The network has six nodes (Fig.~\ref{fig:bn}): Weather (clear, rain, storm), Rus
 \tabstamp
 \end{minipage}
 \end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[b]{0.53\linewidth}\centering
+\includegraphics[width=\linewidth]{fig_t3_network.pdf}
+\caption{Bayesian network for delivery delay (the two extra causes come from our instance).}
+\label{fig:bn}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.40\linewidth}\centering
+\includegraphics[width=\linewidth]{fig_t3_route_change.pdf}
+\caption{A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out).}
+\label{fig:route}
+\end{minipage}
+\end{figure}
+
+
 
 
 \begin{table}[!htbp]
@@ -317,7 +321,7 @@ Table~\ref{tab:cfg} and Fig.~\ref{fig:cfg} give 20 days with all three disruptio
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.45\linewidth]{fig_t4_day.pdf}
+\includegraphics[width=0.42\linewidth]{fig_t4_day.pdf}
 \caption{Routes of the four vehicles on day 0 under C2 (terrain faded; darker cells cost more; triangle = depot, squares = addresses).}
 \label{fig:day}
 \end{figure}
@@ -354,7 +358,7 @@ The risk model decides which roads look expensive. If some neighbourhoods have m
 Our safeguards are concrete. (1)~Every LLM tool call passes a schema check and a grounding check before it runs, and rejected calls are logged and returned to the model. (2)~The LLM never changes a schedule or a route by itself; it can only call our checked tools, and the dashboard shows the arguments next to every answer so a human can see what was assumed. (3)~Risk factors are bounded ($1 \le 1+\lambda P \le 1+\lambda$), and the CSP keeps every parcel's window as a hard rule, so risk can make a route longer but cannot drop a neighbourhood from the schedule; widened windows are reported as late, not hidden. (4)~The on-time rate should be reported per zone as well as overall, so that a zone that is served worse becomes visible; this is an easy extension of our logs. (5)~The simulator and the learned tables are open in the repository, so their assumptions can be checked.
 
 \section{Conclusion}
-One OEL planner, exposed through \texttt{plan} and \texttt{cost}, carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92\% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user.
+A single route planner from our OEL, exposed through \texttt{plan} and \texttt{cost}, carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92\% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user.
 
 \begin{thebibliography}{1}
 \bibitem{aima} S.~Russell and P.~Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4th~ed. Pearson, 2021.

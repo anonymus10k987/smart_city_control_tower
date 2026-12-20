@@ -10,5 +10,5 @@ vehicle 2 charges in bay 0 at t=6.00
 [slot 7] schedule (vehicle_breakdown) by backtracking (widen 0): 14 parcels
 [slot 7] rival intercepted a vehicle near (8, 10) (loss)
 vehicle 0 charges in bay 0 at t=9.00
-{"config": "C2", "day": 0, "parcels": 33, "delivered": 33, "on_time": 22, "on_time_rate": 0.6666666666666666, "route_cost": 3316.4674999999997, "interceptions": 2, "encounters": 19, "slips": 89, "replans": 69, "reschedules": 3, "charges": 2, "runtime": 1.9387879459999908}
+{"config": "C2", "day": 0, "parcels": 33, "delivered": 33, "on_time": 22, "on_time_rate": 0.6666666666666666, "route_cost": 3316.4674999999997, "interceptions": 2, "encounters": 19, "slips": 89, "replans": 69, "reschedules": 3, "charges": 2, "runtime": 2.018473013000005}
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)

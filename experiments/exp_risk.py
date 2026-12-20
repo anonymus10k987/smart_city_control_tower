@@ -6,7 +6,7 @@ from controltower.risk import QUERIES, RiskModel, resolve_query
 from deliveryagent.viz import draw_grid, terrain_legend
 import os
 
-from experiments.common import GEN, log, plt, save_fig, save_table
+from experiments.common import GEN, log, plt, save_fig, save_table, fade_terrain
 
 
 def wide_table(df, path):
@@ -28,9 +28,9 @@ def wide_table(df, path):
 
 
 def draw_graph(rm, stamp):
-    pos = {"Weather": (0.0, 2.0), "RushHour": (1.3, 2.0), rm.c1: (2.6, 2.0), rm.c2: (3.9, 2.0),
-           "Congestion": (2.0, 1.0), "Delay": (1.0, 0.0)}
-    fig, ax = plt.subplots(figsize=(5.0, 2.6))
+    pos = {"Weather": (0.0, 2.0), "RushHour": (0.65, 3.1), rm.c1: (1.95, 3.1), rm.c2: (2.6, 2.0),
+           "Congestion": (1.3, 1.0), "Delay": (0.35, 0.0)}
+    fig, ax = plt.subplots(figsize=(3.4, 3.7))
     boxes = {}
     for name, (x, y) in pos.items():
         states = "/".join(rm.states[name])
@@ -43,8 +43,8 @@ def draw_graph(rm, stamp):
                         arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8, mutation_scale=10,
                                         patchA=boxes[p].get_bbox_patch(), patchB=boxes[x].get_bbox_patch(),
                                         shrinkA=1, shrinkB=1))
-    ax.set_xlim(-0.6, 4.5)
-    ax.set_ylim(-0.4, 2.4)
+    ax.set_xlim(-0.8, 3.4)
+    ax.set_ylim(-0.4, 3.5)
     ax.axis("off")
     save_fig(fig, "fig_t3_network", stamp)
 
@@ -119,7 +119,7 @@ def run(ctx, quick=False):
         base, risky, info = example
         fig, ax = plt.subplots(figsize=(3.4, 3.4))
         draw_grid(ax, ctx.grid, ctx.depot, [info["goal"]], ctx.inst.terrain_cost, show_ids=False)
-        ax.imshow(np.ones(ctx.grid.shape), cmap="gray", vmin=0, vmax=1, alpha=0.6, zorder=1.5)
+        fade_terrain(ax, ctx.grid)
         zm = ctx.zone_map()
         hot = np.zeros(ctx.grid.shape)
         for z, p in info["zone_risk"].items():

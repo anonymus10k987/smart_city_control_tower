@@ -50,6 +50,6 @@ Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
  0.21 turns replanned (%)     40 17.816423        ± 3.7
 [figure] results/figures/fig_t1_game.png
 
-Done in 3.0 s
+Done in 2.9 s
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)

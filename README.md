@@ -56,8 +56,16 @@ streamlit run dashboard/app.py
 
 ## Report
 
-`report/main.tex` (IEEE, black and white, blue only for captions and the member stamp).
-Compile with `cd report && pdflatex main.tex && pdflatex main.tex`.
+The submitted report is the Word file `report/Project_report_692e1f34.docx` and the PDF exported from it,
+`report/Project_report_692e1f34.pdf` (IEEE style, single column, black and white, blue only for captions and
+the member stamp). The text lives in `report/main.tex`; `report/word/build.sh` turns it, the generated tables and
+the figures into the Word file (python + node `docx`) and exports the PDF with LibreOffice:
+
+```bash
+./report/word/build.sh
+```
+
+`pdflatex main.tex` still compiles the same text directly, as a backup.
 
 ## Rules followed
 

@@ -78,3 +78,12 @@ def save_fig(fig, name, stamp, y=None):
 
 def pm(m, h, d=1):
     return f"{m:.{d}f} ± {h:.{d}f}"
+
+
+def fade_terrain(ax, grid, alpha=0.55):
+    """Lighten the terrain under a route drawing, but keep blocked cells solid black."""
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+    ax.imshow(np.ones(grid.shape), cmap="gray", vmin=0, vmax=1, alpha=alpha, zorder=1.5)
+    blocked = np.ma.masked_where(grid >= 0, np.ones(grid.shape))
+    ax.imshow(blocked, cmap=ListedColormap(["#000000"]), vmin=0, vmax=1, zorder=1.6, interpolation="nearest")

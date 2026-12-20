@@ -9,7 +9,7 @@ from controltower.dispatcher import TEST_REQUESTS, Dispatcher, score_call
 from controltower.sim import CONFIGS, EXTRA_CONFIGS, DaySim
 from deliveryagent.stats import mean_ci
 from deliveryagent.viz import draw_grid
-from experiments.common import OUT, log, plt, pm, save_fig, save_table
+from experiments.common import OUT, log, plt, pm, save_fig, save_table, fade_terrain
 
 
 def run(ctx, rm, quick=False, provider=None):
@@ -70,7 +70,7 @@ def run(ctx, rm, quick=False, provider=None):
         logs.append({k: v for k, v in lg.items()})
     df = pd.DataFrame(rows)
     save_table(df, "t4_dispatcher", f"Dispatcher on 10 plain-language requests (provider: {D.provider})", stamp,
-               colfmt="rp{4.2cm}llp{5.4cm}lp{2.0cm}")
+               colfmt="rp{5.6cm}llp{6.2cm}lp{3.0cm}")
     with open(os.path.join(OUT, f"dispatcher_log_{D.provider}.json"), "w") as f:
         json.dump({"stamp": stamp, "provider": D.provider,
                    "runs": [{k: v for k, v in l.items()} for l in logs]}, f, indent=1, default=str)
@@ -84,7 +84,7 @@ def day_figure(ctx, rm, stamp):
     fig, ax = plt.subplots(figsize=(3.4, 3.4))
     draw_grid(ax, ctx.grid, ctx.depot, [], ctx.inst.terrain_cost, show_ids=False)
     n = ctx.grid.shape[0]
-    ax.imshow(np.ones((n, n)), cmap="gray", vmin=0, vmax=1, alpha=0.6, zorder=1.5)   # fade terrain so routes read
+    fade_terrain(ax, ctx.grid)
     styles = ["-", "--", ":", "-."]
     seen = set()
     for p in S.trace["paths"]:
@@ -107,7 +107,10 @@ def day_figure(ctx, rm, stamp):
     for a in ctx.addresses:
         ax.plot(a[1], a[0], "s", mfc="white", mec="black", ms=3, zorder=4)
     ax.set_title(f"Day 0, C2: on-time {S.result['on_time_rate'] * 100:.0f}%, {S.result['interceptions']} interceptions")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, frameon=False, fontsize=6.5)
+    h, l = ax.get_legend_handles_labels()
+    order = sorted(range(len(l)), key=lambda i: l[i])
+    ax.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.13),
+              ncol=3, frameon=False, fontsize=6.5)
     save_fig(fig, "fig_t4_day", stamp)
     with open(os.path.join(OUT, "day0_C2_log.txt"), "w") as f:
         f.write(stamp + "\n" + "\n".join(S.log) + "\n" + json.dumps(S.result, default=float) + "\n" + stamp + "\n")

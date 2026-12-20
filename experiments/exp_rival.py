@@ -8,7 +8,7 @@ import pandas as pd
 from controltower.game import DEFAULT_WEIGHTS, FEATURES, Game, play, random_setup, wilson
 from deliveryagent.stats import mean_ci
 from deliveryagent.viz import draw_grid, terrain_legend
-from experiments.common import OUT, log, plt, pm, save_fig, save_table
+from experiments.common import OUT, log, plt, pm, save_fig, save_table, fade_terrain
 
 CANDIDATES = [
     DEFAULT_WEIGHTS,                 # our starting guess
@@ -52,7 +52,7 @@ def run(ctx, quick=False):
     df = pd.DataFrame(rows)
     save_table(df, "t1_nodes_per_depth", "Mean nodes searched from 10 fixed positions (same value returned)", stamp,
                floatfmt=".0f")
-    fig, ax = plt.subplots(figsize=(3.4, 2.3))
+    fig, ax = plt.subplots(figsize=(3.3, 3.5))
     ax.semilogy(df["depth (plies)"], df["Minimax nodes"], "k-o", ms=3.5, lw=1, label="Minimax")
     ax.semilogy(df["depth (plies)"], df["Alpha-Beta, no ordering"], "k:^", ms=3.5, lw=1, label="Alpha-Beta (no ordering)")
     ax.semilogy(df["depth (plies)"], df["Alpha-Beta nodes"], "k--s", ms=3.5, lw=1, label="Alpha-Beta (ordered)")
@@ -120,19 +120,32 @@ def run(ctx, quick=False):
     v, r, g = random_setup(ctx, np.random.default_rng(2000))
     G = Game(ctx, v, r, g, weights=weights)
     o = play(G, seed=3000, record=True)
-    fig, ax = plt.subplots(figsize=(3.4, 3.4))
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    fig, ax = plt.subplots(figsize=(3.3, 3.3))
     sub = ctx.grid[G.r0:G.r0 + G.w, G.c0:G.c0 + G.w]
     draw_grid(ax, sub, (G.vstart[0] - G.r0, G.vstart[1] - G.c0), [(G.goal[0] - G.r0, G.goal[1] - G.c0)],
               show_ids=False)
+    fade_terrain(ax, sub)
     vt = [(s[0][0] - G.r0, s[0][1] - G.c0) for s in o["trace"]]
     rt = [(s[1][0] - G.r0, s[1][1] - G.c0) for s in o["trace"]]
-    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-o", ms=3, lw=1.2, label="our vehicle")
-    ax.plot([c + 0.12 for _, c in rt], [r_ + 0.12 for r_, _ in rt], "k:x", ms=4, lw=1, label=f"rival ({G.rival_type})")
+    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "k-", lw=1.8, zorder=4)
+    ax.plot([c for _, c in vt], [r_ for r_, _ in vt], "ko", ms=3.5, zorder=4)
+    ax.plot([c for _, c in rt], [r_ for r_, _ in rt], color="#555555", ls=(0, (2, 1.5)), lw=1.4, zorder=3)
+    ax.plot([c for _, c in rt], [r_ for r_, _ in rt], "x", color="#555555", ms=5, mew=1.4, zorder=3)
+    ax.plot(rt[0][1], rt[0][0], "o", mfc="white", mec="#555555", ms=7, mew=1.4, zorder=5)
     ax.set_xticks(range(G.w))
     ax.set_yticks(range(G.w))
     ax.set_xticklabels(range(G.c0, G.c0 + G.w))
     ax.set_yticklabels(range(G.r0, G.r0 + G.w))
-    ax.set_title(f"7x7 game: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
+    ax.set_title(f"{G.w}x{G.w} window: {o['outcome']} in {o['turns']} turns, {o['slips']} slip(s)")
+    handles = [Line2D([], [], marker="^", ls="", mfc="white", mec="black", ms=7, label="vehicle start"),
+               Line2D([], [], marker="s", ls="", mfc="white", mec="black", ms=7, label="goal (customer)"),
+               Line2D([], [], color="black", lw=1.8, marker="o", ms=3.5, label="our vehicle"),
+               Line2D([], [], color="#555555", ls=(0, (2, 1.5)), lw=1.4, marker="x", ms=5, label=f"rival ({G.rival_type})"),
+               Line2D([], [], marker="o", ls="", mfc="white", mec="#555555", ms=7, label="rival start"),
+               Patch(facecolor="black", label="blocked cell")]
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False,
+              fontsize=6.5, columnspacing=0.8, handlelength=1.8)
     save_fig(fig, "fig_t1_game", stamp)
     return {"weights": weights}
