@@ -57,7 +57,7 @@
         "stop_index": 0,
         "deadline_steps": 15
       },
-      "_status": "provisional: waiting for instructor approval. Set to null, tidal_fords, heavy_van or priority_deadline. CSP rule (f) follows this choice (wind rule when null)."
+      "_status": "approved by the instructor: tidal_fords. Other plug-ins: null, heavy_van, priority_deadline. CSP rule (f) follows this choice (wind rule when null)."
     }
   },
   "project": {

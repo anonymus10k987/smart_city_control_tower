@@ -2,7 +2,7 @@
 
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 
-Instance `692e1f34` (from `python oel_instance.py --project 503743 506156 505231`).
+Instance `692e1f34` (from `python oel_instance.py --project 503743 506156 505231`). OEL twists: fog, wind drift and the approved third twist, tidal fords.
 The OEL delivery agent (package `deliveryagent`, copied unchanged from our OEL repo) is the core:
 every task calls its `plan(start, goals)` and `cost(a, b)`.
 
