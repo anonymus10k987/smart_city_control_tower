@@ -409,11 +409,13 @@ while True:
         else:
             blocks.append(table_block(chunk))
 
-# code screenshots sit beside the paragraph that refers to them, so they cost little space
+# rendered code views can sit beside the paragraph that refers to them; the group's own (wider)
+# editor screenshots need the full width to stay readable, so they stand alone
+SIDE_BY_SIDE_CODE = False
 k = 0
 while k < len(blocks):
     b = blocks[k]
-    if b["type"] == "figure" and len(b["items"]) == 1 and "code_" in b["items"][0]["path"]:
+    if SIDE_BY_SIDE_CODE and b["type"] == "figure" and len(b["items"]) == 1 and "code_" in b["items"][0]["path"]:
         ref = "Fig.\u00a0" + b["items"][0]["num"]
         hit = None
         for d in list(range(1, 5)) + [-1, -2, -3]:

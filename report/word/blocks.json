@@ -425,141 +425,141 @@
   "text": "B. Search and evaluation"
  },
  {
-  "type": "codefig",
-  "item": {
-   "path": "/home/user/smart_city_control_tower/results/figures/code_alphabeta.png",
-   "frac": 0.56,
-   "aspect": 0.7841530054644809,
-   "caption": [
-    {
-     "t": "Our Alpha-Beta search with β and α cut-offs; children come pre-sorted when move ordering is on ("
-    },
-    {
-     "t": "controltower/game.py",
-     "code": true
-    },
-    {
-     "t": ", lines 206–229)."
-    }
-   ],
-   "num": "1"
-  },
-  "left": [
+  "type": "p",
+  "runs": [
    {
-    "type": "p",
-    "runs": [
+    "t": "Minimax and Alpha-Beta are written recursively from scratch (Fig. 1). Alpha-Beta orders vehicle moves by relaxed distance to the goal and rival moves by distance to the vehicle. Non-terminal leaves are scored by our evaluation "
+   },
+   {
+    "t": "e",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ") = "
+   },
+   {
+    "t": "w",
+    "i": true,
+    "b": true
+   },
+   {
+    "t": "·"
+   },
+   {
+    "t": "f",
+    "i": true,
+    "b": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ") with five features: (f1) progress −"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ")/"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "0",
+    "sub": true
+   },
+   {
+    "t": ", where "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": " is the OEL relaxed (TRM) distance to the goal; (f2) rival distance, the BFS distance in the window capped at 6, divided by 6; (f3) fuel margin ("
+   },
+   {
+    "t": "f",
+    "i": true
+   },
+   {
+    "t": " − "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "))/"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "0",
+    "sub": true
+   },
+   {
+    "t": "; (f4) a flag set when the rival is closer to the goal than we are and can therefore block; (f5) mobility, the number of legal vehicle moves divided by 5. Terminal states score ±10"
+   },
+   {
+    "t": "4",
+    "sup": true
+   },
+   {
+    "t": " plus remaining fuel. The rival searches with the depth from the instance (3 plies) and minimises the same evaluation; our vehicle searches 4 plies."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/code_alphabeta.png",
+    "frac": 0.68,
+    "aspect": 0.6071726438698916,
+    "caption": [
      {
-      "t": "Minimax and Alpha-Beta are written recursively from scratch (Fig. 1). Alpha-Beta orders vehicle moves by relaxed distance to the goal and rival moves by distance to the vehicle. Non-terminal leaves are scored by our evaluation "
+      "t": "Our Alpha-Beta search with β and α cut-offs; children come pre-sorted when move ordering is on ("
      },
      {
-      "t": "e",
-      "i": true
+      "t": "controltower/game.py",
+      "code": true
      },
      {
-      "t": "("
-     },
-     {
-      "t": "s",
-      "i": true
-     },
-     {
-      "t": ") = "
-     },
-     {
-      "t": "w",
-      "i": true,
-      "b": true
-     },
-     {
-      "t": "·"
-     },
-     {
-      "t": "f",
-      "i": true,
-      "b": true
-     },
-     {
-      "t": "("
-     },
-     {
-      "t": "s",
-      "i": true
-     },
-     {
-      "t": ") with five features: (f1) progress −"
-     },
-     {
-      "t": "D",
-      "i": true
-     },
-     {
-      "t": "("
-     },
-     {
-      "t": "v",
-      "i": true
-     },
-     {
-      "t": ")/"
-     },
-     {
-      "t": "D",
-      "i": true
-     },
-     {
-      "t": "0",
-      "sub": true
-     },
-     {
-      "t": ", where "
-     },
-     {
-      "t": "D",
-      "i": true
-     },
-     {
-      "t": " is the OEL relaxed (TRM) distance to the goal; (f2) rival distance, the BFS distance in the window capped at 6, divided by 6; (f3) fuel margin ("
-     },
-     {
-      "t": "f",
-      "i": true
-     },
-     {
-      "t": " − "
-     },
-     {
-      "t": "D",
-      "i": true
-     },
-     {
-      "t": "("
-     },
-     {
-      "t": "v",
-      "i": true
-     },
-     {
-      "t": "))/"
-     },
-     {
-      "t": "D",
-      "i": true
-     },
-     {
-      "t": "0",
-      "sub": true
-     },
-     {
-      "t": "; (f4) a flag set when the rival is closer to the goal than we are and can therefore block; (f5) mobility, the number of legal vehicle moves divided by 5. Terminal states score ±10"
-     },
-     {
-      "t": "4",
-      "sup": true
-     },
-     {
-      "t": " plus remaining fuel. The rival searches with the depth from the instance (3 plies) and minimises the same evaluation; our vehicle searches 4 plies."
+      "t": ", lines 206–229)."
      }
-    ]
+    ],
+    "num": "1"
    }
   ]
  },
@@ -2210,62 +2210,62 @@
   ]
  },
  {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/code_backtracking.png",
+    "frac": 0.46,
+    "aspect": 0.99125,
+    "caption": [
+     {
+      "t": "Core of our backtracking search: MRV choice, value ordering, forward checking and undo on failure ("
+     },
+     {
+      "t": "controltower/csp.py",
+      "code": true
+     },
+     {
+      "t": ", lines 364–390)."
+     }
+    ],
+    "num": "4"
+   }
+  ]
+ },
+ {
   "type": "h2",
   "text": "B. Solvers"
  },
  {
-  "type": "codefig",
-  "item": {
-   "path": "/home/user/smart_city_control_tower/results/figures/code_backtracking.png",
-   "frac": 0.56,
-   "aspect": 1.3893805309734513,
-   "caption": [
-    {
-     "t": "Core of our backtracking search: MRV choice, value ordering, forward checking and undo on failure ("
-    },
-    {
-     "t": "controltower/csp.py",
-     "code": true
-    },
-    {
-     "t": ", lines 364–390)."
-    }
-   ],
-   "num": "4"
-  },
-  "left": [
+  "type": "p",
+  "runs": [
    {
-    "type": "p",
-    "runs": [
-     {
-      "t": "Backtracking",
-      "i": true
-     },
-     {
-      "t": " (Fig. 4) picks the unassigned parcel with the fewest values left (MRV, ties by id), tries values that join an existing tour at the smallest extra cost first, then values that open a new tour. After each assignment, "
-     },
-     {
-      "t": "forward checking",
-      "i": true
-     },
-     {
-      "t": " removes from every unassigned parcel the values of the same slot that are no longer consistent: a full or over-budget group, or a new vehicle in a slot whose docks are taken. A domain that becomes empty causes an immediate backtrack. "
-     },
-     {
-      "t": "Min-conflicts",
-      "i": true
-     },
-     {
-      "t": " [2] starts from a greedy random assignment and repeatedly moves a random conflicted parcel to its value with the fewest conflicts. A 0/1 count per rule leaves large plateaus (moving one parcel rarely frees a dock), so we score conflicts by how much a rule is broken: overflow parcels, plus tour excess divided by "
-     },
-     {
-      "t": "B",
-      "i": true
-     },
-     {
-      "t": ", plus vehicles over the dock limit. With probability 0.05 the parcel takes a random value instead (random walk), and the search restarts after 20 000 steps."
-     }
-    ]
+    "t": "Backtracking",
+    "i": true
+   },
+   {
+    "t": " (Fig. 4) picks the unassigned parcel with the fewest values left (MRV, ties by id), tries values that join an existing tour at the smallest extra cost first, then values that open a new tour. After each assignment, "
+   },
+   {
+    "t": "forward checking",
+    "i": true
+   },
+   {
+    "t": " removes from every unassigned parcel the values of the same slot that are no longer consistent: a full or over-budget group, or a new vehicle in a slot whose docks are taken. A domain that becomes empty causes an immediate backtrack. "
+   },
+   {
+    "t": "Min-conflicts",
+    "i": true
+   },
+   {
+    "t": " [2] starts from a greedy random assignment and repeatedly moves a random conflicted parcel to its value with the fewest conflicts. A 0/1 count per rule leaves large plateaus (moving one parcel rarely frees a dock), so we score conflicts by how much a rule is broken: overflow parcels, plus tour excess divided by "
+   },
+   {
+    "t": "B",
+    "i": true
+   },
+   {
+    "t": ", plus vehicles over the dock limit. With probability 0.05 the parcel takes a random value instead (random walk), and the search restarts after 20 000 steps."
    }
   ]
  },
@@ -2315,7 +2315,7 @@
   "items": [
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t2_schedule.png",
-    "frac": 0.68,
+    "frac": 0.6,
     "aspect": 0.5439595192915876,
     "caption": [
      {
@@ -3430,60 +3430,6 @@
   ]
  },
  {
-  "type": "figure",
-  "items": [
-   {
-    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_network.png",
-    "frac": 0.53,
-    "aspect": 1.1257631257631258,
-    "caption": [
-     {
-      "t": "Bayesian network for delivery delay (the two extra causes come from our instance)."
-     }
-    ],
-    "num": "6"
-   },
-   {
-    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_route_change.png",
-    "frac": 0.4,
-    "aspect": 1.2138228941684666,
-    "caption": [
-     {
-      "t": "A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out)."
-     }
-    ],
-    "num": "7"
-   }
-  ]
- },
- {
-  "type": "h2",
-  "text": "B. Exact inference and rejection sampling"
- },
- {
-  "type": "p",
-  "runs": [
-   {
-    "t": "The learned tables are loaded into a pgmpy network [4] and queried with variable elimination. Rejection sampling is ours: it draws joint samples from the learned tables in topological order, keeps those that agree with the evidence and normalises the counts. Table X compares both over 20 seeds. With 1000 samples the mean absolute error is 0.02–0.09, and it is largest for Q2 because only about 18 of 1000 samples have both roadworks and an event. With 10"
-   },
-   {
-    "t": "5",
-    "sup": true
-   },
-   {
-    "t": " samples every error is at most 0.011. The error falls roughly as 1/√(kept samples), so rare evidence is what makes rejection sampling expensive."
-   }
-  ]
- },
- {
-  "type": "p",
-  "runs": [
-   {
-    "t": "Q4 shows explaining away. Seeing high congestion raises the probability of roadworks from 0.153 to 0.372. If we also learn that a public event is on, it drops to 0.213: the event already explains the congestion, so roadworks are less likely, although the two causes are independent a priori."
-   }
-  ]
- },
- {
   "type": "table",
   "num": "X",
   "caption": [
@@ -3836,6 +3782,60 @@
   "label": "tab:bnq"
  },
  {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_network.png",
+    "frac": 0.53,
+    "aspect": 1.1257631257631258,
+    "caption": [
+     {
+      "t": "Bayesian network for delivery delay (the two extra causes come from our instance)."
+     }
+    ],
+    "num": "6"
+   },
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/fig_t3_route_change.png",
+    "frac": 0.4,
+    "aspect": 1.2138228941684666,
+    "caption": [
+     {
+      "t": "A route that changes because of risk (riskiest zone, east, dotted; terrain faded so the routes stand out)."
+     }
+    ],
+    "num": "7"
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. Exact inference and rejection sampling"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The learned tables are loaded into a pgmpy network [4] and queried with variable elimination. Rejection sampling is ours: it draws joint samples from the learned tables in topological order, keeps those that agree with the evidence and normalises the counts. Table X compares both over 20 seeds. With 1000 samples the mean absolute error is 0.02–0.09, and it is largest for Q2 because only about 18 of 1000 samples have both roadworks and an event. With 10"
+   },
+   {
+    "t": "5",
+    "sup": true
+   },
+   {
+    "t": " samples every error is at most 0.011. The error falls roughly as 1/√(kept samples), so rare evidence is what makes rejection sampling expensive."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Q4 shows explaining away. Seeing high congestion raises the probability of roadworks from 0.153 to 0.372. If we also learn that a public event is on, it drops to 0.213: the event already explains the congestion, so roadworks are less likely, although the two causes are independent a priori."
+   }
+  ]
+ },
+ {
   "type": "h2",
   "text": "C. Risk-aware costs"
  },
@@ -4100,7 +4100,7 @@
   "items": [
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t4_configs.png",
-    "frac": 0.85,
+    "frac": 0.72,
     "aspect": 0.28354554358472084,
     "caption": [
      {
@@ -4116,7 +4116,7 @@
   "items": [
    {
     "path": "/home/user/smart_city_control_tower/results/figures/fig_t4_day.png",
-    "frac": 0.42,
+    "frac": 0.36,
     "aspect": 1.1976241900647948,
     "caption": [
      {
@@ -4188,54 +4188,54 @@
   ]
  },
  {
-  "type": "codefig",
-  "item": {
-   "path": "/home/user/smart_city_control_tower/results/figures/code_validate.png",
-   "frac": 0.56,
-   "aspect": 0.6950904392764858,
-   "caption": [
-    {
-     "t": "Schema check applied to every tool call before it runs ("
-    },
-    {
-     "t": "controltower/dispatcher.py",
-     "code": true
-    },
-    {
-     "t": ", lines 88–109)."
-    }
-   ],
-   "num": "10"
-  },
-  "left": [
+  "type": "p",
+  "runs": [
    {
-    "type": "p",
-    "runs": [
+    "t": "The system prompt lists the only facts it may use (stop numbers, zones, slots, vehicles). Before a tool runs, every call passes two checks: a "
+   },
+   {
+    "t": "schema check",
+    "i": true
+   },
+   {
+    "t": " (Fig. 10) (unknown tool, missing or extra argument, wrong type, value outside its range or enumeration) and a "
+   },
+   {
+    "t": "grounding check",
+    "i": true
+   },
+   {
+    "t": " (a weather, vehicle, priority stop or stop number must appear in the request). A rejected call is not executed; the error is sent back so the LLM can correct it. Table XII gives the ten test requests. Gemini chose the right tool with the right key arguments in all eight valid requests, and for “send a van to stop 7” and “is the harbour district congested” it called no tool and explained that the stop or zone does not exist. No call was rejected in this run. In an earlier run during development, the model added "
+   },
+   {
+    "t": "weather=clear",
+    "code": true
+   },
+   {
+    "t": " to “is the east corridor risky now?”, a valid but invented value that only the grounding check can catch."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/smart_city_control_tower/results/figures/code_validate.png",
+    "frac": 0.68,
+    "aspect": 0.533498759305211,
+    "caption": [
      {
-      "t": "The system prompt lists the only facts it may use (stop numbers, zones, slots, vehicles). Before a tool runs, every call passes two checks: a "
+      "t": "Schema check applied to every tool call before it runs ("
      },
      {
-      "t": "schema check",
-      "i": true
-     },
-     {
-      "t": " (Fig. 10) (unknown tool, missing or extra argument, wrong type, value outside its range or enumeration) and a "
-     },
-     {
-      "t": "grounding check",
-      "i": true
-     },
-     {
-      "t": " (a weather, vehicle, priority stop or stop number must appear in the request). A rejected call is not executed; the error is sent back so the LLM can correct it. Table XII gives the ten test requests. Gemini chose the right tool with the right key arguments in all eight valid requests, and for “send a van to stop 7” and “is the harbour district congested” it called no tool and explained that the stop or zone does not exist. No call was rejected in this run. In an earlier run during development, the model added "
-     },
-     {
-      "t": "weather=clear",
+      "t": "controltower/dispatcher.py",
       "code": true
      },
      {
-      "t": " to “is the east corridor risky now?”, a valid but invented value that only the grounding check can catch."
+      "t": ", lines 88–109)."
      }
-    ]
+    ],
+    "num": "10"
    }
   ]
  },
@@ -4690,7 +4690,7 @@
   "type": "p",
   "runs": [
    {
-    "t": "The Streamlit dashboard has five tabs: the day with its routes, events and log; the schedule; the zone risks with a form that queries the network; a replay of a rival game; and the dispatcher, which shows the arguments, check results and route of every tool call. The member stamp is printed at the top and bottom of every screen. Appendix B shows the five screens of the running dashboard (Figs. 11–15)."
+    "t": "The Streamlit dashboard (Appendix B, Figs. 11–15) has five tabs: day, schedule, risk, rival game and dispatcher. It shows the arguments and check results of every tool call, and every screen carries the member stamp."
    }
   ]
  },
@@ -4755,7 +4755,7 @@
     "code": true
    },
    {
-    "t": ", carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user."
+    "t": ", carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, so its arguments are always shown."
    }
   ]
  },

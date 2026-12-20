@@ -93,7 +93,7 @@ Minimax and Alpha-Beta are written recursively from scratch (Fig.~\ref{fig:code_
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.56\linewidth]{code_alphabeta.png}
+\includegraphics[width=0.68\linewidth]{code_alphabeta.png}
 \caption{Our Alpha-Beta search with $\beta$ and $\alpha$ cut-offs; children come pre-sorted when move ordering is on (\texttt{controltower/game.py}, lines 206--229).}
 \label{fig:code_alphabeta}
 \end{figure}
@@ -164,7 +164,7 @@ Formally, with $P$ parcels, vehicles $V$ and slots $S$, a solution is a map $X: 
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.56\linewidth]{code_backtracking.png}
+\includegraphics[width=0.46\linewidth]{code_backtracking.png}
 \caption{Core of our backtracking search: MRV choice, value ordering, forward checking and undo on failure (\texttt{controltower/csp.py}, lines 364--390).}
 \label{fig:code_backtracking}
 \end{figure}
@@ -179,7 +179,7 @@ Table~\ref{tab:tight} makes the stress test tighter by lowering $B$. At $B\ge205
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.68\linewidth]{fig_t2_schedule.pdf}
+\includegraphics[width=0.6\linewidth]{fig_t2_schedule.pdf}
 \caption{Daily schedule found by backtracking. Bar length: tour cost$/B$; hatching: cold chain (///) or hazmat (xxx) on board; number: parcels.}
 \label{fig:sched}
 \end{figure}
@@ -223,6 +223,14 @@ The network has six nodes (Fig.~\ref{fig:bn}): Weather (clear, rain, storm), Rus
 \end{minipage}
 \end{table}
 
+\begin{table}[!htbp]
+\centering
+\caption{Exact inference (pgmpy) vs.\ our rejection sampling (mean of 20 seeds; ``kept'' = accepted samples)}
+\label{tab:bnq}
+\sbox{\fitbox}{\footnotesize\tinput{generated/t3_queries.tex}}\fitout
+\tabstamp
+\end{table}
+
 \begin{figure}[!htbp]
 \centering
 \begin{minipage}[b]{0.53\linewidth}\centering
@@ -247,13 +255,7 @@ The learned tables are loaded into a pgmpy network~\cite{pgmpy} and queried with
 
 Q4 shows explaining away. Seeing high congestion raises the probability of roadworks from 0.153 to 0.372. If we also learn that a public event is on, it drops to 0.213: the event already explains the congestion, so roadworks are less likely, although the two causes are independent a priori.
 
-\begin{table}[!htbp]
-\centering
-\caption{Exact inference (pgmpy) vs.\ our rejection sampling (mean of 20 seeds; ``kept'' = accepted samples)}
-\label{tab:bnq}
-\sbox{\fitbox}{\footnotesize\tinput{generated/t3_queries.tex}}\fitout
-\tabstamp
-\end{table}
+
 
 \subsection{Risk-aware costs}
 For a slot, every zone (north, south, east, west, centre) gets the evidence the control tower knows: the day's weather, rush hour, roadworks in the zone and an event in the zone in that slot. Congestion is not observed, which is exactly the case where a network helps. Every cell then costs $c\,(1 + \lambda P(\text{delay}\mid\text{evidence}))$ with $\lambda = 1.09$, and the planner runs unchanged. Fig.~\ref{fig:route} shows a route that changes: on day~0 in slot~8 the east zone has $P=0.54$, and the route to $(1,13)$ moves one column west, out of the dotted east zone, for a plain cost of 71.5 instead of 70.0 but a lower risk-aware cost.
@@ -279,14 +281,14 @@ Table~\ref{tab:cfg} and Fig.~\ref{fig:cfg} give 20 days with all three disruptio
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.85\linewidth]{fig_t4_configs.pdf}
+\includegraphics[width=0.72\linewidth]{fig_t4_configs.pdf}
 \caption{C0 (planner only), C1 (+CSP), C2 (+risk-aware routes) and the extra C2+ (risk also inside the CSP, hatched): mean and 95\% CI over 20 days.}
 \label{fig:cfg}
 \end{figure}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.42\linewidth]{fig_t4_day.pdf}
+\includegraphics[width=0.36\linewidth]{fig_t4_day.pdf}
 \caption{Routes of the four vehicles on day 0 under C2 (terrain faded; darker cells cost more; triangle = depot, squares = addresses).}
 \label{fig:day}
 \end{figure}
@@ -303,7 +305,7 @@ The system prompt lists the only facts it may use (stop numbers, zones, slots, v
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.56\linewidth]{code_validate.png}
+\includegraphics[width=0.68\linewidth]{code_validate.png}
 \caption{Schema check applied to every tool call before it runs (\texttt{controltower/dispatcher.py}, lines 88--109).}
 \label{fig:code_validate}
 \end{figure}
@@ -320,7 +322,7 @@ Silent assumptions remain that neither check catches. In request~6 Gemini set \t
 \end{table}
 
 \subsection{Dashboard}
-The Streamlit dashboard has five tabs: the day with its routes, events and log; the schedule; the zone risks with a form that queries the network; a replay of a rival game; and the dispatcher, which shows the arguments, check results and route of every tool call. The member stamp is printed at the top and bottom of every screen. Appendix~B shows the five screens of the running dashboard (Figs.~\ref{fig:ui_day}--\ref{fig:ui_disp}).
+The Streamlit dashboard (Appendix~B, Figs.~\ref{fig:ui_day}--\ref{fig:ui_disp}) has five tabs: day, schedule, risk, rival game and dispatcher. It shows the arguments and check results of every tool call, and every screen carries the member stamp.
 
 \section{Limitations}
 The risk model has only five zones and one delay variable per zone and slot, so risk-aware routing has few useful detours; finer zones or road-segment risk would make C2 more useful. The city simulator is our own model, so the learned tables are only as realistic as its parameters. The CSP assumes one depot trip per vehicle and slot and ignores batteries, which the simulation then has to absorb. The rival game is zero-sum and the rival uses our evaluation; a real rival may have other goals. Twenty days give wide intervals, and C1 versus C2 would need many more days to separate. The dispatcher was tested on ten requests only, and the grounding check is a keyword match.
@@ -331,7 +333,7 @@ The risk model decides which roads look expensive. If some neighbourhoods have m
 Our safeguards are concrete. (1)~Every LLM tool call passes a schema check and a grounding check before it runs, and rejected calls are logged and returned to the model. (2)~The LLM never changes a schedule or a route by itself; it can only call our checked tools, and the dashboard shows the arguments next to every answer so a human can see what was assumed. (3)~Risk factors are bounded ($1 \le 1+\lambda P \le 1+\lambda$), and the CSP keeps every parcel's window as a hard rule, so risk can make a route longer but cannot drop a neighbourhood from the schedule; widened windows are reported as late, not hidden. (4)~The on-time rate should be reported per zone as well as overall, so that a zone that is served worse becomes visible; this is an easy extension of our logs. (5)~The simulator and the learned tables are open in the repository, so their assumptions can be checked.
 
 \section{Conclusion}
-A single route planner from our OEL, exposed through \texttt{plan} and \texttt{cost}, carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92\% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, which is why its arguments are always shown to the user.
+A single route planner from our OEL, exposed through \texttt{plan} and \texttt{cost}, carries a rival game, a fleet CSP, a Bayesian risk model, a daily simulation and an LLM dispatcher. Alpha-Beta with move ordering cuts the search by 92\% at depth six, MRV with forward checking turns a timeout into zero backtracks, the network reproduces explaining away, and the CSP gives the largest improvement in the integrated system. Risk-aware routing helps only slightly with a coarse risk map, and the dispatcher's remaining failures are silent assumptions, so its arguments are always shown.
 
 \appendix
 \section{Full congestion table}
