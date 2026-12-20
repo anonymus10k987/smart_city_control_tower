@@ -6,3 +6,8 @@ grid_*.npy
 report/*.aux
 report/*.log
 report/*.out
+
+# local report build tooling (kept outside the repo)
+report/word/
+report/main.tex
+report/*.pdf.tmp

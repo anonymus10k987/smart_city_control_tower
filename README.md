@@ -56,21 +56,25 @@ streamlit run dashboard/app.py
 
 ## Report
 
-The submitted report is the Word file `report/Project_report_692e1f34.docx` and the PDF exported from it,
-`report/Project_report_692e1f34.pdf` (IEEE style, single column, black and white, blue only for captions and
-the member stamp). The text lives in `report/main.tex`; `report/word/build.sh` turns it, the generated tables and
-the figures into the Word file (python + node `docx`) and exports the PDF with LibreOffice:
+`report/Project_report_692e1f34.docx` is the submitted report (IEEE style, single column) and
+`report/Project_report_692e1f34.pdf` is the same report exported to PDF. Every table and figure in it is
+produced by `python run_all.py`.
 
-```bash
-./report/word/build.sh
+## Repository layout
+
 ```
-
-`pdflatex main.tex` still compiles the same text directly, as a backup.
+controltower/   Tasks 1-4 (game, csp, risk, sim, dispatcher) and the shared Context
+deliveryagent/  OEL delivery agent (A* planner, twists), used through plan() and cost()
+experiments/    one experiment script per task, called by run_all.py
+dashboard/      Streamlit dashboard
+tests_oel/      tests for the OEL core
+results/        tables, figures and console logs from the last full run
+report/         the report (Word + PDF) and generated LaTeX tables
+config.json     every parameter; oel_instance.py is the instructor's instance generator
+```
 
 ## Rules followed
 
 All core algorithms are written from scratch (search, Minimax, Alpha-Beta, backtracking, forward
 checking, min-conflicts, rejection sampling). pgmpy is used only to build the Bayesian network and
 for exact inference.
-
-See `PROJECT_BRIEF.md` for the design decisions and open questions.
